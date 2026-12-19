@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadieux Games</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="34" height="34">
+    <span>Cadieux Games</span>
+  </div>
+  <div class="find">
+    <label class="search">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
+      <input id="search" type="search" placeholder="Search games" autocomplete="off" aria-label="Search games">
+    </label>
+    <div class="seg" role="group" aria-label="Show">
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="installed" aria-pressed="false">Installed</button>
+      <button data-filter="updates" aria-pressed="false">Updates</button>
+    </div>
+    <select id="sort" aria-label="Sort games">
+      <option value="recent">Recently played</option>
+      <option value="name">Name</option>
+      <option value="played">Most played</option>
+    </select>
+  </div>
+  <div class="bar-actions">
+    <button class="dl-chip" id="dlChip" hidden></button>
+    <button class="ghost" id="refreshBtn" title="Check every game for updates">Check for updates</button>
+    <button class="ghost" id="addBtn">Add a game</button>
+    <button class="ghost icon" id="settingsBtn" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="banners"></div>
+
+<main id="feature" class="feature" aria-live="polite"></main>
+
+<section class="shelf-wrap" aria-label="Your games">
+  <div class="shelf" id="shelf" role="listbox" aria-label="Games"></div>
+  <div class="ledge" aria-hidden="true"></div>
+</section>
+
+<div class="menu" id="ctxMenu" role="menu" hidden></div>
+
+<dialog id="addDlg">
+  <form method="dialog" id="addForm">
+    <h2>Add a game</h2>
+    <p class="muted">Drop a browser game's .html file (or a .zip of its folder) here, or type the full path to a program on this computer.</p>
+    <label>Name<input name="title" placeholder="Leave blank to use the file name" autocomplete="off"></label>
+    <label class="drop" id="drop">
+      <input name="file" id="fileInput" type="file" accept=".html,.htm,.zip">
+      <span id="dropText">Choose or drop a .html or .zip file</span>
+    </label>
+    <label>Or program path<input name="path" placeholder="/home/zac/Games/mygame or C:\Games\game.exe" autocomplete="off"></label>
+    <label>Colour<span class="swatches" id="swatches"></span></label>
+    <p class="form-error" id="addError" role="alert"></p>
+    <div class="row">
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+      <button id="addSubmit" class="primary" value="add">Add game</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <label class="check"><input type="checkbox" id="setAuto"> <span>Update games automatically<small>New versions download as soon as they're out. You can change this per game in its Options.</small></span></label>
+    <label class="check"><input type="checkbox" id="setKeep"> <span>Keep updating after I close the window<small>The launcher stays running quietly so games are ready when you want them.</small></span></label>
+    <label class="check" id="setLoginRow"><input type="checkbox" id="setLogin"> <span>Start when I log in<small>Opens quietly in the background to check for updates.</small></span></label>
+    <label class="check"><input type="checkbox" id="setNotify"> <span>Notify me when a game is ready or updated</span></label>
+    <p class="muted" id="whereText"></p>
+    <div class="row">
+      <button type="button" class="ghost" id="openGames">Open games folder</button>
+      <button class="primary" value="close">Done</button>
+    </div>
+    <p class="muted small" id="aboutText"></p>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

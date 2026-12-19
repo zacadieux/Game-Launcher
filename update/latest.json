@@ -1,0 +1,6 @@
+{
+ "version": "1.1.0",
+ "notes": "Download queue with pause and resume, crash reports, per-game launch options and update settings, release history, search and filters, controller support, and updates that install themselves",
+ "linux": { "file": "cadieux-games_1.1.0_amd64.deb", "sha256": "e95d90fcd0807f89ddc23e3b5f11fe9657e454f6096ccc970be1da9335bfc76d" },
+ "windows": { "file": "CadieuxGames-1.1.0-windows.zip", "sha256": "1285c851908be80276b17405759f15681bada1076c2d245b23043543a616ec11" }
+}

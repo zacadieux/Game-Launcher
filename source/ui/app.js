@@ -1,0 +1,639 @@
+(() => {
+  const hashToken = location.hash.slice(1);
+  if (hashToken) {
+    sessionStorage.setItem('t', hashToken);
+    history.replaceState(null, '', location.pathname);
+  }
+  const TOKEN = hashToken || sessionStorage.getItem('t') || '';
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  };
+
+  let state = null;
+  let selected = store.get('selected', '');
+  let tab = 'overview';
+  let filter = store.get('filter', 'all');
+  let sort = store.get('sort', 'recent');
+  let query = '';
+  let eventSeq = -1;
+  let artFor = '';
+  let lastInfo = '';
+  let lastShelf = '';
+  let lastBanners = '';
+
+  // ---------- helpers ----------
+
+  async function api(action, id, body) {
+    const opts = { method: action === 'state' ? 'GET' : 'POST', headers: { 'X-Launcher-Token': TOKEN } };
+    if (body instanceof FormData) opts.body = body;
+    else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
+    const qs = action === 'state' ? '?since=' + Math.max(eventSeq, 0) : '';
+    const r = await fetch('/api/' + action + (id ? '/' + id : '') + qs, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Something went wrong');
+    return data;
+  }
+
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toast.h);
+    toast.h = setTimeout(() => (t.hidden = true), 4200);
+  }
+
+  function fmtBytes(n) {
+    if (!n || n < 0) return '0 MB';
+    if (n >= 1 << 30) return (n / (1 << 30)).toFixed(2) + ' GB';
+    if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(n / 1024)) + ' KB';
+  }
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.round(sec));
+    if (sec < 60) return sec + ' s';
+    if (sec < 3600) return Math.round(sec / 60) + ' min';
+    return Math.floor(sec / 3600) + ' hr ' + Math.round((sec % 3600) / 60) + ' min';
+  }
+  function fmtPlay(sec) {
+    if (!sec) return 'Not played yet';
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    if (h) return `${h} hr ${m} min`;
+    return m ? `${m} min` : 'Under a minute';
+  }
+  function fmtAgo(ts) {
+    if (!ts) return 'Never';
+    const d = Date.now() / 1000 - ts;
+    if (d < 120) return 'Just now';
+    if (d < 3600) return Math.round(d / 60) + ' minutes ago';
+    if (d < 86400) return Math.round(d / 3600) + ' hours ago';
+    if (d < 86400 * 2) return 'Yesterday';
+    return fmtDate(ts);
+  }
+  const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
+  const kindName = (g) => (g.installedKind || g.kind) === 'web' ? 'Browser game' : state.platform + ' app';
+  const current = () => {
+    if (!state) return null;
+    const vis = visibleGames();
+    return vis.find((x) => x.id === selected) || vis[0] || state.games.find((x) => x.id === selected) || state.games[0];
+  };
+
+  // ---------- what to show ----------
+
+  function visibleGames() {
+    if (!state) return [];
+    const q = query.trim().toLowerCase();
+    let list = state.games.filter((g) => {
+      if (filter === 'installed' && !g.installed) return false;
+      if (filter === 'updates' && !g.updateAvailable && !(g.job && g.job.phase !== 'Failed')) return false;
+      if (q && !(g.title + ' ' + (g.genre || '') + ' ' + (g.tagline || '')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const by = {
+      name: (a, b) => a.title.localeCompare(b.title),
+      recent: (a, b) => (b.lastPlayed - a.lastPlayed) || (b.installed - a.installed) || a.title.localeCompare(b.title),
+      played: (a, b) => (b.playtimeSec - a.playtimeSec) || a.title.localeCompare(b.title),
+    }[sort] || ((a, b) => 0);
+    list.sort((a, b) => (b.favorite - a.favorite) || by(a, b));
+    return list;
+  }
+
+  function jobLine(j, g) {
+    if (!j) return '';
+    if (j.phase === 'Queued') return g.queuePos > 1 ? `Waiting, ${ordinal(g.queuePos)} in line` : 'Waiting to start';
+    if (j.phase === 'Paused') return j.total > 0 ? `Paused at ${fmtBytes(j.done)} of ${fmtBytes(j.total)}` : 'Paused';
+    if (j.phase === 'Installing') return 'Unpacking and installing';
+    if (j.phase === 'Downloading') {
+      if (!j.done && !(j.total > 0)) return 'Connecting…';
+      let s = j.total > 0 ? `${fmtBytes(j.done)} of ${fmtBytes(j.total)}` : fmtBytes(j.done);
+      if (j.speed > 1024) {
+        s += `, ${fmtBytes(j.speed)}/s`;
+        if (j.total > 0) s += `, about ${fmtDur((j.total - j.done) / j.speed)} left`;
+      }
+      return s;
+    }
+    return '';
+  }
+
+  function actions(g) {
+    const j = g.job;
+    if (j && j.phase !== 'Failed') {
+      const pct = j.phase === 'Installing' ? 100 : j.total > 0 ? Math.floor((j.done / j.total) * 100) : 0;
+      const label = { Queued: 'Waiting…', Downloading: `Downloading ${pct}%`, Installing: 'Installing…', Paused: `Paused at ${pct}%` }[j.phase];
+      const side = [];
+      if (j.phase === 'Downloading' || j.phase === 'Queued') side.push(['Pause', 'pause']);
+      if (j.phase === 'Paused') side.push(['Resume', 'resume']);
+      if (j.phase !== 'Installing') side.push(['Cancel', 'cancel']);
+      return { main: { label, act: null, cls: 'primary busy', pct }, side, line: jobLine(j, g) };
+    }
+    if (j && j.phase === 'Failed') return { main: { label: 'Try again', act: 'install', cls: 'primary' }, side: [], err: j.error };
+    if (g.running) return { main: { label: 'Stop game', act: 'stop', cls: 'stop' }, side: [], line: 'Playing now' };
+    if (g.installed && g.updateAvailable) return { main: { label: `Update to ${g.latestVersion}`, act: 'install', cls: 'primary' }, side: [['Play this version', 'play']] };
+    if (g.installed) return { main: { label: 'Play', act: 'play', cls: 'primary play' }, side: [] };
+    if (g.available) return { main: { label: 'Install', act: 'install', cls: 'primary' }, side: [] };
+    return { main: { label: 'Not available yet', act: null, cls: 'primary off' }, side: [] };
+  }
+
+  // ---------- feature panel ----------
+
+  function overviewHTML(g) {
+    const a = actions(g);
+    const facts = [];
+    if (g.installed && g.version) facts.push(['Installed', 'Version ' + g.version]);
+    if (g.latestVersion && (!g.installed || g.updateAvailable)) facts.push(['Latest', 'Version ' + g.latestVersion]);
+    if (g.available || g.installed) facts.push(['Runs as', kindName(g)]);
+    if (g.sizeBytes) facts.push(['Size on disk', fmtBytes(g.sizeBytes)]);
+    facts.push(['Played', fmtPlay(g.playtimeSec)]);
+    facts.push(['Last played', fmtAgo(g.lastPlayed)]);
+
+    let unavailable = '';
+    if (!g.available && !g.installed) {
+      unavailable = g.feedError && g.feedError !== 'not published yet'
+        ? `<p class="warn">Couldn't reach the download server. Check your connection, then choose Check for updates.</p>`
+        : `<p class="muted">This game hasn't been published for ${esc(state.platform)} yet. It shows up here as soon as it is.</p>`;
+    }
+    const crash = g.lastCrash && !g.running ? `
+      <div class="crash">
+        <p><strong>${esc(g.title)} closed unexpectedly</strong> ${esc(fmtAgo(g.lastCrash.at).toLowerCase())}${g.lastCrash.code >= 0 ? ` (exit code ${g.lastCrash.code})` : ''}.</p>
+        ${g.lastCrash.tail ? `<pre>${esc(g.lastCrash.tail)}</pre>` : ''}
+        <div class="crash-actions"><button class="link" data-act="log">Open full log</button>${g.local ? '' : '<button class="link" data-act="repair">Repair game files</button>'}</div>
+      </div>` : '';
+
+    return `
+      <p class="tagline">${esc(g.tagline || '')}</p>
+      ${g.description ? `<p class="desc ${g.local ? 'path' : ''}">${esc(g.description)}</p>` : ''}
+      <div class="actions">
+        <button class="${a.main.cls}" data-act="${a.main.act || ''}" ${a.main.act ? '' : 'disabled'} id="mainBtn">
+          ${a.main.pct != null ? `<span class="fill" style="width:${a.main.pct}%"></span>` : ''}<span class="lbl">${esc(a.main.label)}</span>
+        </button>
+        ${a.side.map(([l, act]) => `<button class="ghost" data-act="${act}">${esc(l)}</button>`).join('')}
+      </div>
+      ${a.line ? `<p class="jobline">${esc(a.line)}</p>` : ''}
+      ${a.err ? `<p class="warn">${esc(a.err)}</p>` : ''}
+      ${unavailable}${crash}
+      <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}`;
+  }
+
+  function changesHTML(g) {
+    const hist = g.history || [];
+    if (!hist.length) return `<p class="muted">No release notes yet. They appear here each time a new version comes out.</p>`;
+    return `<ol class="history">${hist.map((c) => `
+      <li>
+        <div class="h-head"><strong>Version ${esc(c.version)}</strong>${c.version === g.version ? '<span class="tag">Installed</span>' : ''}<span class="muted">${fmtDate(c.seen)}</span></div>
+        <p>${esc(c.notes || 'No notes for this version.')}</p>
+      </li>`).join('')}</ol>`;
+  }
+
+  function optionsHTML(g) {
+    const native = (g.installedKind || g.kind) === 'native';
+    return `
+      <div class="opts">
+        ${native ? `
+        <label class="opt">Launch options
+          <span class="opt-row"><input id="argsInput" value="${esc(g.args)}" placeholder="e.g. --fullscreen --width 2560" autocomplete="off"><button class="ghost" data-act="saveArgs">Save</button></span>
+          <small>Added after the program's name each time it starts.</small>
+        </label>` : ''}
+        ${g.local ? '' : `
+        <label class="opt">Updates
+          <select id="autoSel">
+            <option value="" ${!g.autoUpdate ? 'selected' : ''}>Follow launcher setting (${state.settings.autoUpdate ? 'automatic' : 'ask first'})</option>
+            <option value="on" ${g.autoUpdate === 'on' ? 'selected' : ''}>Always update automatically</option>
+            <option value="off" ${g.autoUpdate === 'off' ? 'selected' : ''}>Never update automatically</option>
+          </select>
+        </label>`}
+        <label class="check"><input type="checkbox" id="favChk" ${g.favorite ? 'checked' : ''}> <span>Pin to the front of the shelf</span></label>
+        <div class="opt-buttons">
+          ${g.installed && !g.local ? `<button class="ghost" data-act="repair">Repair game files</button>` : ''}
+          ${g.installed ? `<button class="ghost" data-act="folder">${g.local && native ? 'Open program folder' : 'Open game folder'}</button>` : ''}
+          ${native && g.installed ? `<button class="ghost" data-act="log">Open last log</button>` : ''}
+        </div>
+        ${g.installed ? `<div class="opt-danger"><button class="link danger" data-act="uninstall">${g.local ? 'Remove from launcher' : 'Uninstall'}</button><small>${g.local ? 'The file itself stays where it is.' : 'Your saves and settings stay on this computer.'}</small></div>` : ''}
+        ${g.launches ? `<p class="muted small">Launched ${g.launches} time${g.launches > 1 ? 's' : ''}${g.installedAt ? `. Installed ${fmtDate(g.installedAt)}` : ''}.</p>` : ''}
+      </div>`;
+  }
+
+  function renderFeature() {
+    const g = current();
+    if (!g) {
+      $('#feature').innerHTML = `<div class="empty"><h1>No games yet</h1><p>Add a game to get started.</p></div>`;
+      artFor = '';
+      return;
+    }
+    selected = g.id;
+    if (artFor !== g.id) {
+      artFor = g.id;
+      lastInfo = '';
+      $('#feature').style.setProperty('--accent', g.accent || '#d4a63a');
+      $('#feature').innerHTML = `
+        <div class="art">${window.gameArt(g)}<h1 class="title">${esc(g.title)}</h1></div>
+        <div class="info">
+          <div class="info-head">
+            <p class="genre">${esc(g.genre || '')}</p>
+            <div class="tabs" role="tablist">
+              <button role="tab" data-tab="overview">Overview</button>
+              ${g.local ? '' : '<button role="tab" data-tab="changes">Changes</button>'}
+              <button role="tab" data-tab="options">Options</button>
+            </div>
+          </div>
+          <div class="pane" id="pane" role="tabpanel"></div>
+        </div>`;
+    }
+    document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    const html = tab === 'changes' ? changesHTML(g) : tab === 'options' ? optionsHTML(g) : overviewHTML(g);
+    if (html !== lastInfo) {
+      // don't wipe out something the player is typing
+      if (document.activeElement && document.activeElement.id === 'argsInput' && tab === 'options') return;
+      const focusedAct = document.activeElement?.dataset?.act;
+      $('#pane').innerHTML = html;
+      lastInfo = html;
+      if (focusedAct) $('#pane').querySelector(`[data-act="${focusedAct}"]`)?.focus();
+    }
+  }
+
+  // ---------- shelf ----------
+
+  function badge(g) {
+    const j = g.job;
+    if (j && j.phase === 'Failed') return '<span class="chip err">Failed</span>';
+    if (j && j.phase === 'Paused') return '<span class="chip busy">Paused</span>';
+    if (j && j.phase === 'Queued') return '<span class="chip busy">Waiting</span>';
+    if (j) return '';
+    if (g.running) return '<span class="chip live">Playing</span>';
+    if (g.lastCrash) return '<span class="chip err">Crashed</span>';
+    if (g.updateAvailable) return '<span class="chip upd">Update</span>';
+    if (g.installed) return '';
+    if (g.available) return '<span class="chip">Not installed</span>';
+    return '<span class="chip dim">Coming soon</span>';
+  }
+
+  function renderShelf() {
+    const list = visibleGames();
+    const key = JSON.stringify([list.map((g) => [g.id, g.title, g.accent, badge(g), g.favorite, g.installed, g.id === selected,
+      g.job && g.job.phase === 'Downloading' ? Math.floor((g.job.done / (g.job.total || 1)) * 50) : g.job?.phase]), query, filter]);
+    if (key === lastShelf) return;
+    lastShelf = key;
+    let html = list.map((g) => {
+      const j = g.job;
+      const pct = j && j.phase !== 'Failed' ? (j.phase === 'Installing' ? 100 : j.total > 0 ? (j.done / j.total) * 100 : 0) : null;
+      return `
+      <button class="box ${g.id === selected ? 'sel' : ''} ${g.installed ? 'have' : ''}" role="option" aria-selected="${g.id === selected}" data-id="${esc(g.id)}" style="--accent:${esc(g.accent || '#d4a63a')}">
+        <span class="cover">${window.gameArt(g)}${pct != null ? `<span class="bar-p"><span style="width:${pct.toFixed(1)}%"></span></span>` : ''}</span>
+        <span class="name">${g.favorite ? '<span class="pin" title="Pinned">★</span>' : ''}${esc(g.title)}</span>
+        ${badge(g)}
+      </button>`;
+    }).join('');
+    if (!list.length) {
+      html = `<p class="shelf-empty">${query ? `No games match “${esc(query)}”.` : filter === 'updates' ? 'Every game is up to date.' : 'No games installed yet. Choose a game and press Install.'}</p>`;
+    }
+    $('#shelf').innerHTML = html + `<button class="box add" id="shelfAdd"><span class="cover plus" aria-hidden="true">+</span><span class="name">Add a game</span></button>`;
+  }
+
+  // ---------- top bar & banners ----------
+
+  function renderBar() {
+    const active = state.games.filter((g) => g.job && g.job.phase !== 'Failed' && g.job.phase !== 'Paused');
+    const chip = $('#dlChip');
+    if (!active.length) { chip.hidden = true; }
+    else {
+      const done = active.reduce((s, g) => s + (g.job.done || 0), 0);
+      const total = active.reduce((s, g) => s + (g.job.total > 0 ? g.job.total : 0), 0);
+      const pct = total ? Math.floor((done / total) * 100) : 0;
+      chip.hidden = false;
+      chip.innerHTML = `<span class="ring" style="--p:${pct}"></span>${active.length === 1 ? esc(active[0].title) : active.length + ' games'} ${pct}%`;
+      chip.dataset.id = active[0].id;
+    }
+    document.querySelectorAll('.seg [data-filter]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.filter === filter));
+    const n = state.games.filter((g) => g.updateAvailable).length;
+    $('.seg [data-filter="updates"]').textContent = n ? `Updates (${n})` : 'Updates';
+  }
+
+  function renderBanners() {
+    let html = '';
+    if (state.offline) html += `<div class="notice off"><span>You're offline. Installed games still play; updates will be checked when you're back online.</span></div>`;
+    const u = state.launcherUpdate;
+    if (u) {
+      const j = u.job;
+      let right = '';
+      if (j && j.phase !== 'Failed') {
+        const pct = j.total > 0 ? Math.floor((j.done / j.total) * 100) : 0;
+        right = `<span class="muted">${j.phase === 'Installing' ? 'Installing…' : `Downloading ${pct}%`}</span>`;
+      } else if (u.canInstall) {
+        right = `<button class="ghost" data-act="launcherUpdate">${j ? 'Try again' : 'Update and restart'}</button>`;
+      }
+      html += `<div class="notice"><span>Cadieux Games ${esc(u.version)} is ready${u.notes ? ': ' + esc(u.notes) : '.'}${j && j.error ? ` <span class="warn-inline">${esc(j.error)}</span>` : ''}</span>${right}</div>`;
+    }
+    if (html !== lastBanners) { $('#banners').innerHTML = html; lastBanners = html; }
+  }
+
+  function handleEvents(evs) {
+    for (const e of evs || []) {
+      if (eventSeq < 0) continue; // don't replay old news when the window opens
+      toast(e.text);
+      if (state.settings.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('Cadieux Games', { body: e.text, icon: 'icon.svg' }); } catch {}
+      }
+    }
+  }
+
+  function render() {
+    if (!state) return;
+    renderBar();
+    renderBanners();
+    renderFeature();
+    renderShelf();
+  }
+
+  async function poll() {
+    try {
+      const s = await api('state');
+      state = s;
+      handleEvents(s.events);
+      eventSeq = s.eventSeq;
+      render();
+    } catch { /* launcher restarting */ }
+  }
+
+  // ---------- actions ----------
+
+  async function act(action, id = selected) {
+    const g = state.games.find((x) => x.id === id);
+    try {
+      switch (action) {
+        case 'uninstall': {
+          const what = g.local ? `Remove ${g.title} from the launcher?` : `Uninstall ${g.title}? Your saves stay on this computer.`;
+          if (!confirm(what)) return;
+          await api('uninstall', id);
+          toast(g.local ? 'Removed' : `Uninstalled ${g.title}`);
+          break;
+        }
+        case 'repair':
+          if (!confirm(`Download ${g.title} again and replace its files? Saves aren't touched.`)) return;
+          await api('repair', id);
+          tab = 'overview';
+          break;
+        case 'play':
+          await api('play', id);
+          toast('Starting ' + g.title + '…');
+          break;
+        case 'saveArgs':
+          await api('game', id, { args: $('#argsInput').value });
+          $('#argsInput').blur();
+          toast('Launch options saved');
+          break;
+        case 'launcherUpdate':
+          await api('launcher-update');
+          break;
+        case 'cancel':
+          await api('cancel', id);
+          toast('Download cancelled');
+          break;
+        default:
+          await api(action, id);
+      }
+      poll();
+    } catch (e) { toast(e.message); }
+  }
+
+  function select(id, focus) {
+    if (id !== selected) tab = 'overview';
+    selected = id;
+    store.set('selected', id);
+    render();
+    if (focus) document.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.focus();
+    document.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  document.addEventListener('click', (e) => {
+    hideMenu();
+    const box = e.target.closest('.box[data-id]');
+    if (box) return select(box.dataset.id);
+    if (e.target.closest('#shelfAdd')) return openAdd();
+    const t = e.target.closest('[data-tab]');
+    if (t) { tab = t.dataset.tab; lastInfo = ''; render(); return; }
+    const f = e.target.closest('[data-filter]');
+    if (f) { filter = f.dataset.filter; store.set('filter', filter); lastShelf = ''; render(); return; }
+    if (e.target.closest('#dlChip')) return select($('#dlChip').dataset.id);
+    const b = e.target.closest('[data-act]');
+    if (b && b.dataset.act) act(b.dataset.act, b.dataset.id || selected);
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'autoSel') api('game', selected, { autoUpdate: e.target.value }).then(() => { toast('Saved'); poll(); }).catch((err) => toast(err.message));
+    if (e.target.id === 'favChk') api('game', selected, { favorite: e.target.checked }).then(poll).catch((err) => toast(err.message));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.id === 'argsInput' && e.key === 'Enter') { e.preventDefault(); act('saveArgs'); }
+  });
+
+  // right-click menu on a game
+  function hideMenu() { $('#ctxMenu').hidden = true; }
+  document.addEventListener('contextmenu', (e) => {
+    const box = e.target.closest('.box[data-id]');
+    if (!box) return;
+    e.preventDefault();
+    const g = state.games.find((x) => x.id === box.dataset.id);
+    const a = actions(g);
+    const items = [];
+    if (a.main.act) items.push([a.main.label, a.main.act]);
+    a.side.forEach(([l, act]) => items.push([l, act]));
+    if (g.installed) items.push(['Open folder', 'folder']);
+    items.push([g.favorite ? 'Unpin' : 'Pin to front', 'togglePin']);
+    if (g.installed) items.push([g.local ? 'Remove from launcher' : 'Uninstall', 'uninstall']);
+    const m = $('#ctxMenu');
+    m.innerHTML = items.map(([l, act]) => `<button role="menuitem" data-menu="${act}" data-id="${esc(g.id)}" class="${act === 'uninstall' ? 'danger' : ''}">${esc(l)}</button>`).join('');
+    m.hidden = false;
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + 'px';
+    m.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
+    m.querySelector('button')?.focus();
+  });
+  $('#ctxMenu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-menu]');
+    if (!b) return;
+    e.stopPropagation();
+    hideMenu();
+    const id = b.dataset.id;
+    if (b.dataset.menu === 'togglePin') {
+      const g = state.games.find((x) => x.id === id);
+      api('game', id, { favorite: !g.favorite }).then(poll);
+    } else act(b.dataset.menu, id);
+  });
+
+  // keyboard
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideMenu();
+    if (document.querySelector('dialog[open]') || !state) return;
+    if (e.target.matches('input, textarea, select')) {
+      if (e.key === 'Escape' && e.target.id === 'search') { e.target.value = ''; query = ''; lastShelf = ''; render(); e.target.blur(); }
+      return;
+    }
+    if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { move(e.key === 'ArrowRight' ? 1 : -1, true); e.preventDefault(); }
+    if (e.key === 'Enter' && e.target.closest('.box[data-id]')) { $('#mainBtn')?.click(); e.preventDefault(); }
+  });
+
+  function move(dir, focus) {
+    const list = visibleGames();
+    if (!list.length) return;
+    const i = list.findIndex((g) => g.id === selected);
+    select(list[(i + dir + list.length) % list.length].id, focus);
+  }
+
+  $('#search').addEventListener('input', (e) => { query = e.target.value; lastShelf = ''; render(); });
+  $('#sort').value = sort;
+  $('#sort').addEventListener('change', (e) => { sort = e.target.value; store.set('sort', sort); lastShelf = ''; render(); });
+
+  $('#refreshBtn').onclick = async () => {
+    const b = $('#refreshBtn');
+    b.disabled = true; b.textContent = 'Checking…';
+    try {
+      state = await api('refresh');
+      eventSeq = Math.max(eventSeq, state.eventSeq);
+      render();
+      const n = state.games.filter((g) => g.updateAvailable).length;
+      toast(state.offline ? "Couldn't reach the update server" : n ? `${n} update${n > 1 ? 's' : ''} ready` : 'Everything is up to date');
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.textContent = 'Check for updates';
+  };
+
+  // ---------- controller ----------
+  // D-pad or left stick moves along the shelf, A presses the main button,
+  // B closes a dialog, LB/RB switch tabs, Y checks for updates.
+
+  const pads = { last: {}, t: 0 };
+  function padLoop(ts) {
+    const gp = [...(navigator.getGamepads?.() || [])].find(Boolean);
+    if (gp) {
+      const b = (i) => !!gp.buttons[i]?.pressed;
+      const ax = gp.axes[0] || 0;
+      const now = {
+        left: b(14) || ax < -0.6, right: b(15) || ax > 0.6,
+        a: b(0), b: b(1), y: b(3), lb: b(4), rb: b(5),
+      };
+      const pressed = (k) => now[k] && !pads.last[k];
+      const repeat = (k) => now[k] && ts - pads.t > 220;
+      const open = document.querySelector('dialog[open]');
+      if (open) {
+        if (pressed('b')) open.close();
+      } else {
+        if (pressed('left') || repeat('left')) { move(-1, true); pads.t = ts; }
+        if (pressed('right') || repeat('right')) { move(1, true); pads.t = ts; }
+        if (pressed('a')) $('#mainBtn')?.click();
+        if (pressed('y')) $('#refreshBtn').click();
+        if (pressed('lb') || pressed('rb')) {
+          const tabs = ['overview', 'changes', 'options'];
+          tab = tabs[(tabs.indexOf(tab) + (pressed('rb') ? 1 : 2)) % 3];
+          lastInfo = ''; render();
+        }
+        if (pressed('b')) hideMenu();
+      }
+      if (!now.left && !now.right) pads.t = 0;
+      pads.last = now;
+      document.body.classList.add('pad');
+    }
+    requestAnimationFrame(padLoop);
+  }
+  addEventListener('gamepadconnected', () => { toast('Controller connected'); });
+  requestAnimationFrame(padLoop);
+  addEventListener('mousemove', () => document.body.classList.remove('pad'));
+
+  // ---------- add a game ----------
+
+  const SW = ['#d4a63a', '#f2a516', '#e2735c', '#c45ab3', '#3b8bff', '#19c2b0', '#5fbf5a', '#94a2b8'];
+  let accent = SW[0];
+  $('#swatches').innerHTML = SW.map((c) => `<button type="button" class="sw" data-c="${c}" style="--c:${c}" aria-label="Colour ${c}"></button>`).join('');
+  $('#swatches').addEventListener('click', (e) => {
+    const b = e.target.closest('.sw');
+    if (!b) return;
+    accent = b.dataset.c;
+    document.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  });
+
+  function openAdd() {
+    $('#addForm').reset();
+    $('#addError').textContent = '';
+    $('#dropText').textContent = 'Choose or drop a .html or .zip file';
+    accent = SW[Math.floor(Math.random() * SW.length)];
+    document.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', x.dataset.c === accent));
+    $('#addDlg').showModal();
+  }
+  $('#addBtn').onclick = openAdd;
+  $('#fileInput').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    $('#dropText').textContent = f ? `${f.name} (${fmtBytes(f.size)})` : 'Choose or drop a .html or .zip file';
+  });
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length) { $('#fileInput').files = e.dataTransfer.files; $('#fileInput').dispatchEvent(new Event('change')); }
+  });
+  // dropping a file anywhere on the window opens Add a game with it
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => {
+    if (e.target.closest('#drop')) return;
+    e.preventDefault();
+    if (!e.dataTransfer.files.length) return;
+    openAdd();
+    $('#fileInput').files = e.dataTransfer.files;
+    $('#fileInput').dispatchEvent(new Event('change'));
+  });
+
+  $('#addForm').addEventListener('submit', async (e) => {
+    if (e.submitter?.value !== 'add') return;
+    e.preventDefault();
+    const fd = new FormData($('#addForm'));
+    if (!fd.get('file')?.size) fd.delete('file');
+    if (!fd.get('file') && !String(fd.get('path')).trim()) {
+      $('#addError').textContent = 'Choose a browser game file, or type the path to a program.';
+      return;
+    }
+    fd.set('accent', accent);
+    $('#addSubmit').disabled = true;
+    $('#addSubmit').textContent = 'Adding…';
+    try {
+      const r = await api('add', '', fd);
+      $('#addDlg').close();
+      await poll();
+      if (r.id) { filter = 'all'; select(r.id); }
+      toast('Game added');
+    } catch (err) {
+      $('#addError').textContent = err.message;
+    }
+    $('#addSubmit').disabled = false;
+    $('#addSubmit').textContent = 'Add game';
+  });
+
+  // ---------- settings ----------
+
+  $('#settingsBtn').onclick = () => {
+    const s = state?.settings || {};
+    $('#setAuto').checked = !!s.autoUpdate;
+    $('#setKeep').checked = !!s.keepRunning;
+    $('#setLogin').checked = !!s.startOnLogin;
+    $('#setNotify').checked = !!s.notify;
+    $('#setLoginRow').hidden = !state?.canStartOnLogin;
+    $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
+    $('#aboutText').textContent = state ? `Cadieux Games ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
+    $('#settingsDlg').showModal();
+  };
+  async function saveSettings(e) {
+    const s = { autoUpdate: $('#setAuto').checked, keepRunning: $('#setKeep').checked, startOnLogin: $('#setLogin').checked, notify: $('#setNotify').checked };
+    if (e?.target?.id === 'setNotify' && s.notify && 'Notification' in window && Notification.permission === 'default') {
+      try { await Notification.requestPermission(); } catch {}
+    }
+    try { await api('settings', '', s); poll(); }
+    catch (err) { toast(err.message); if (e?.target) e.target.checked = !e.target.checked; }
+  }
+  ['#setAuto', '#setKeep', '#setLogin', '#setNotify'].forEach((id) => $(id).addEventListener('change', saveSettings));
+  $('#openGames').onclick = () => api('folder').catch((err) => toast(err.message));
+
+  poll();
+  setInterval(poll, 700);
+})();

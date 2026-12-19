@@ -1,0 +1,42 @@
+{
+  "name": "Cadieux Games",
+  "launcher": {
+    "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/update/latest.json"
+  },
+  "games": [
+    {
+      "id": "heavy-diggin",
+      "title": "Heavy Diggin'",
+      "tagline": "Earthmoving on deformable ground",
+      "description": "Run excavators, dozers, loaders, cranes and dump trucks across huge diggable worlds. Mine ore, haul it to the hopper, take paid contracts, and build out your company's fleet.",
+      "genre": "Simulation",
+      "accent": "#f2a516",
+      "art": "dig",
+      "feed": "https://raw.githubusercontent.com/zacadieux/Heavy-Diggin/main/update/latest.json",
+      "exec": {
+        "linux": "usr/games/heavy-diggin",
+        "windows": "HeavyDiggin/HeavyDiggin.exe"
+      }
+    },
+    {
+      "id": "slinger",
+      "title": "Slinger",
+      "tagline": "Rope-swing a living city",
+      "description": "Swing from buildings and trees across a 3D city as Slinger. Built for desktop play.",
+      "genre": "Action",
+      "accent": "#3b8bff",
+      "art": "swing",
+      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/slinger/latest.json"
+    },
+    {
+      "id": "abyssal-salvage",
+      "title": "Abyssal Salvage",
+      "tagline": "Dive deep. Sell high. Dive deeper.",
+      "description": "Dive for treasure and lost artifacts, sell them at your sea shack on stilts, and upgrade your gear to reach the deep.",
+      "genre": "Adventure",
+      "accent": "#19c2b0",
+      "art": "dive",
+      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/abyssal-salvage/latest.json"
+    }
+  ]
+}

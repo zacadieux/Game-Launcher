@@ -1,0 +1,61 @@
+# Cadieux Games
+
+The launcher for all the Cadieux games. It downloads each game, keeps it up to date, and plays it.
+
+- **Linux (Ubuntu):** install `update/cadieux-games_<version>_amd64.deb`, then open **Cadieux Games** from the app menu.
+- **Windows:** unzip `update/CadieuxGames-<version>-windows.zip` and run `CadieuxGames.exe`.
+
+Games install for your user only (no admin password): `~/.local/share/cadieux-games` on Linux, `%LOCALAPPDATA%\CadieuxGames` on Windows.
+
+## What it does
+
+- Installs, updates and plays every game in `catalog.json`, plus any browser game or program you add yourself (drag a file onto the window).
+- One download at a time, with pause, resume (half-finished downloads pick up where they stopped) and automatic retries.
+- Auto-updates games, globally or per game, and can keep doing it in the background or start when you log in.
+- If a game closes unexpectedly, shows the last lines it printed and keeps a full log.
+- Per-game launch options, a release history for each game, repair (download again), search, filters, sorting and pinning.
+- Works with a controller: D-pad or stick to move, A to play, B to back out, LB/RB to switch tabs, Y to check for updates.
+- Updates itself: when `update/latest.json` has a newer version, the launcher offers **Update and restart**.
+
+## How the launcher finds games
+
+`catalog.json` lists every game. Each game points at a `latest.json` feed:
+
+```json
+{
+  "build": 30504,
+  "version": "3.5.4",
+  "notes": "What changed",
+  "linux":   { "file": "game_3.5.4_amd64.deb", "sha256": "…" },
+  "windows": { "file": "Game-3.5.4-windows.zip", "sha256": "…" },
+  "web":     { "file": "game-3.5.4.html", "sha256": "…" }
+}
+```
+
+Files are fetched from the same folder as `latest.json` (or set `"url"` for a full link). A computer gets its own native build when there is one, otherwise the `web` build. A higher `build` (or `version`) shows **Update** in the launcher, and games update on their own when auto-update is on.
+
+Heavy Diggin' already uses this format (`zacadieux/Heavy-Diggin/update/latest.json`), so it works with no changes.
+
+## Publish a browser game
+
+```sh
+./publish-game.sh slinger 1.0.0 ~/Downloads/slinger.html "First release"
+git add -A && git commit -m "slinger 1.0.0" && git push
+```
+
+Use a `.zip` of the folder if the game has more than one file. Saves made in the game (localStorage) stay between updates.
+
+## Add a new game
+
+Add an entry to `catalog.json` with an `id`, `title`, `tagline`, `description`, `genre`, `accent` colour and a `feed` URL. Every launcher picks it up the next time it checks for updates. For native games, `exec` can name the program inside the download (`{"linux": "usr/games/mygame", "windows": "MyGame/MyGame.exe"}`); otherwise the launcher finds it.
+
+## Build the launcher
+
+```sh
+cd source
+go test ./...
+go build -o cadieux-games .
+GOOS=windows go build -ldflags "-H windowsgui -s -w" -o CadieuxGames.exe .
+```
+
+Release a new launcher by bumping `Version` in `main.go`, building, and updating `update/latest.json`: open launchers offer **Update and restart**. To try a catalog before pushing it, run the launcher with `CADIEUX_GAMES_CATALOG=<url of your test catalog.json>`.

@@ -1,0 +1,469 @@
+// Cadieux Games: a launcher that downloads, updates and plays all of Zac's games.
+//
+// It runs a small web server on 127.0.0.1 and shows its window in an app-mode
+// Chromium/Edge window (or the default browser when none is found).
+// Native games (.deb / .zip / AppImage) are installed per-user without root;
+// browser games (.html / .zip) are installed locally and served from this
+// launcher so they play offline.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"sync"
+	"time"
+)
+
+const Version = "1.1.0"
+
+// Where the shared game list lives. Add a game to this file in the
+// Game-Launcher repo and every launcher picks it up on its next refresh.
+var catalogURL = func() string {
+	if u := os.Getenv("CADIEUX_GAMES_CATALOG"); u != "" {
+		return u // for testing a catalog before publishing it
+	}
+	return "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/catalog.json"
+}()
+
+//go:embed catalog.json
+var builtinCatalog []byte
+
+//go:embed ui
+var uiFS embed.FS
+
+// ---------- data types ----------
+
+type Catalog struct {
+	Name     string `json:"name"`
+	Launcher struct {
+		Feed string `json:"feed"`
+	} `json:"launcher"`
+	Games []CatGame `json:"games"`
+}
+
+type CatGame struct {
+	ID          string            `json:"id"`
+	Title       string            `json:"title"`
+	Tagline     string            `json:"tagline"`
+	Description string            `json:"description"`
+	Genre       string            `json:"genre"`
+	Accent      string            `json:"accent"`
+	Art         string            `json:"art"`
+	Cover       string            `json:"cover"`
+	Feed        string            `json:"feed"`
+	Exec        map[string]string `json:"exec"`
+	Entry       string            `json:"entry"`
+}
+
+type FeedFile struct {
+	File   string `json:"file"`
+	URL    string `json:"url"`
+	Sha256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+	Exec   string `json:"exec"`
+	Entry  string `json:"entry"`
+}
+
+type Feed struct {
+	Build   int       `json:"build"`
+	Version string    `json:"version"`
+	Notes   string    `json:"notes"`
+	Base    string    `json:"base"`
+	Linux   *FeedFile `json:"linux"`
+	Windows *FeedFile `json:"windows"`
+	Mac     *FeedFile `json:"mac"`
+	Web     *FeedFile `json:"web"`
+	FeedURL string    `json:"feedURL,omitempty"`
+}
+
+type Installed struct {
+	Version     string `json:"version"`
+	Build       int    `json:"build"`
+	Kind        string `json:"kind"` // native | web
+	Exec        string `json:"exec,omitempty"`
+	Entry       string `json:"entry,omitempty"`
+	InstalledAt int64  `json:"installedAt"`
+}
+
+type Change struct {
+	Version string `json:"version"`
+	Notes   string `json:"notes"`
+	Seen    int64  `json:"seen"`
+}
+
+type Crash struct {
+	At   int64  `json:"at"`
+	Code int    `json:"code"`
+	Tail string `json:"tail"`
+}
+
+type GameState struct {
+	Installed   *Installed `json:"installed,omitempty"`
+	PlaytimeSec int64      `json:"playtimeSec"`
+	LastPlayed  int64      `json:"lastPlayed"`
+	Launches    int        `json:"launches"`
+	SizeBytes   int64      `json:"sizeBytes"`
+	Args        string     `json:"args,omitempty"`
+	AutoUpdate  string     `json:"autoUpdate,omitempty"` // "" follow launcher, "on", "off"
+	History     []Change   `json:"history,omitempty"`
+	LastCrash   *Crash     `json:"lastCrash,omitempty"`
+	Favorite    bool       `json:"favorite,omitempty"`
+}
+
+type LocalGame struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Kind   string `json:"kind"` // native | web
+	Path   string `json:"path,omitempty"`
+	Accent string `json:"accent"`
+	Added  int64  `json:"added"`
+}
+
+type Settings struct {
+	AutoUpdate   bool `json:"autoUpdate"`
+	KeepRunning  bool `json:"keepRunning"`
+	StartOnLogin bool `json:"startOnLogin"`
+	Notify       bool `json:"notify"`
+}
+
+type Store struct {
+	Games          map[string]*GameState `json:"games"`
+	Local          []LocalGame           `json:"local"`
+	Settings       Settings              `json:"settings"`
+	MenuShortcutOK bool                  `json:"menuShortcutOK,omitempty"`
+}
+
+type Job struct {
+	Phase  string  `json:"phase"` // Queued, Downloading, Installing, Paused, Failed
+	Done   int64   `json:"done"`
+	Total  int64   `json:"total"`
+	Speed  float64 `json:"speed"`
+	Err    string  `json:"error,omitempty"`
+	cancel context.CancelFunc
+	stop   string // "", "pause", "cancel"
+}
+
+// ---------- app state ----------
+
+type App struct {
+	mu         sync.Mutex
+	dataDir    string
+	gamesDir   string
+	store      Store
+	catalog    Catalog
+	feeds      map[string]*Feed
+	feedErr    map[string]string
+	jobs       map[string]*Job
+	queue      []string
+	wake       chan struct{}
+	running    map[string]*exec.Cmd
+	startedAt  map[string]time.Time
+	stopped    map[string]bool
+	launcher   *Feed
+	lastPing   time.Time
+	refreshed  time.Time
+	offline    bool
+	background bool
+	token      string
+	baseURL    string
+	client     *http.Client
+	events     []Event
+	eventSeq   int
+}
+
+// Event is something the window should tell the player about (a game finished
+// installing, an update was applied in the background, a game crashed).
+type Event struct {
+	Seq  int    `json:"seq"`
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+func (a *App) emitLocked(kind, id, text string) {
+	a.eventSeq++
+	a.events = append(a.events, Event{Seq: a.eventSeq, Kind: kind, ID: id, Text: text})
+	if len(a.events) > 30 {
+		a.events = a.events[len(a.events)-30:]
+	}
+}
+
+var platform = func() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "mac"
+	default:
+		return runtime.GOOS
+	}
+}()
+
+func platformName() string {
+	switch platform {
+	case "linux":
+		return "Linux"
+	case "windows":
+		return "Windows"
+	case "mac":
+		return "Mac"
+	}
+	return platform
+}
+
+func dataDirectory() string {
+	if d := os.Getenv("CADIEUX_GAMES_HOME"); d != "" {
+		return d
+	}
+	if runtime.GOOS == "windows" {
+		if d := os.Getenv("LOCALAPPDATA"); d != "" {
+			return filepath.Join(d, "CadieuxGames")
+		}
+	}
+	if d := os.Getenv("XDG_DATA_HOME"); d != "" {
+		return filepath.Join(d, "cadieux-games")
+	}
+	home, _ := os.UserHomeDir()
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(home, "Library", "Application Support", "CadieuxGames")
+	}
+	return filepath.Join(home, ".local", "share", "cadieux-games")
+}
+
+func (a *App) storePath() string { return filepath.Join(a.dataDir, "library.json") }
+
+func (a *App) load() {
+	a.store = Store{Games: map[string]*GameState{}, Settings: Settings{AutoUpdate: true, Notify: true}}
+	if b, err := os.ReadFile(a.storePath()); err == nil {
+		_ = json.Unmarshal(b, &a.store)
+	}
+	if a.store.Games == nil {
+		a.store.Games = map[string]*GameState{}
+	}
+	_ = json.Unmarshal(builtinCatalog, &a.catalog)
+	if b, err := os.ReadFile(filepath.Join(a.dataDir, "catalog-cache.json")); err == nil {
+		var c Catalog
+		if json.Unmarshal(b, &c) == nil && len(c.Games) > 0 {
+			a.catalog = mergeCatalog(a.catalog, c)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(a.dataDir, "feeds-cache.json")); err == nil {
+		var m map[string]*Feed
+		if json.Unmarshal(b, &m) == nil {
+			for k, f := range m {
+				if f != nil {
+					a.feeds[k] = f
+				}
+			}
+		}
+	}
+	// sizes for games installed by v1.0
+	for id, g := range a.store.Games {
+		if g.Installed != nil && g.SizeBytes == 0 {
+			g.SizeBytes = dirSize(filepath.Join(a.gamesDir, id))
+		}
+	}
+}
+
+// saveLocked writes library.json. Caller holds a.mu.
+func (a *App) saveLocked() {
+	b, _ := json.MarshalIndent(a.store, "", "  ")
+	tmp := a.storePath() + ".tmp"
+	if os.WriteFile(tmp, b, 0o644) == nil {
+		_ = os.Rename(tmp, a.storePath())
+	}
+}
+
+func (a *App) gs(id string) *GameState {
+	g := a.store.Games[id]
+	if g == nil {
+		g = &GameState{}
+		a.store.Games[id] = g
+	}
+	return g
+}
+
+func (a *App) catGame(id string) (CatGame, bool) {
+	for _, g := range a.catalog.Games {
+		if g.ID == id {
+			return g, true
+		}
+	}
+	return CatGame{}, false
+}
+
+func (a *App) localGame(id string) (LocalGame, int) {
+	for i, g := range a.store.Local {
+		if g.ID == id {
+			return g, i
+		}
+	}
+	return LocalGame{}, -1
+}
+
+func (a *App) titleOf(id string) string {
+	if id == launcherJob {
+		return "Cadieux Games"
+	}
+	if g, ok := a.catGame(id); ok {
+		return g.Title
+	}
+	if g, i := a.localGame(id); i >= 0 {
+		return g.Title
+	}
+	return id
+}
+
+func dirSize(p string) int64 {
+	var n int64
+	_ = filepath.WalkDir(p, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if info, err := d.Info(); err == nil {
+				n += info.Size()
+			}
+		}
+		return nil
+	})
+	return n
+}
+
+// ---------- main ----------
+
+func randomToken() string {
+	b := make([]byte, 18)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+type instanceInfo struct {
+	Port  int    `json:"port"`
+	Token string `json:"token"`
+}
+
+func main() {
+	background := flag.Bool("background", false, "run without a window, keeping games updated")
+	flag.Parse()
+
+	dd := dataDirectory()
+	_ = os.MkdirAll(dd, 0o755)
+	if f, err := os.OpenFile(filepath.Join(dd, "launcher.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
+		log.SetOutput(io.MultiWriter(f, os.Stderr))
+	}
+	cleanupAfterSelfUpdate()
+
+	// One launcher at a time: if it's already open, just show its window.
+	instFile := filepath.Join(dd, "instance.json")
+	if b, err := os.ReadFile(instFile); err == nil {
+		var ii instanceInfo
+		if json.Unmarshal(b, &ii) == nil && ii.Port > 0 {
+			req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/ping", ii.Port), nil)
+			req.Header.Set("X-Launcher-Token", ii.Token)
+			c := &http.Client{Timeout: 1500 * time.Millisecond}
+			if resp, err := c.Do(req); err == nil {
+				resp.Body.Close()
+				if resp.StatusCode == 200 {
+					if !*background {
+						openWindow(dd, fmt.Sprintf("http://127.0.0.1:%d/#%s", ii.Port, ii.Token), false)
+					}
+					return
+				}
+			}
+		}
+	}
+
+	a := &App{
+		dataDir:    dd,
+		gamesDir:   filepath.Join(dd, "games"),
+		feeds:      map[string]*Feed{},
+		feedErr:    map[string]string{},
+		jobs:       map[string]*Job{},
+		wake:       make(chan struct{}, 1),
+		running:    map[string]*exec.Cmd{},
+		startedAt:  map[string]time.Time{},
+		stopped:    map[string]bool{},
+		token:      randomToken(),
+		background: *background,
+		lastPing:   time.Now().Add(60 * time.Second), // grace while the window opens
+		client:     &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}},
+	}
+	_ = os.MkdirAll(a.gamesDir, 0o755)
+	_ = os.MkdirAll(filepath.Join(dd, "logs"), 0o755)
+	a.load()
+
+	port := 0
+	if p := os.Getenv("CADIEUX_GAMES_PORT"); p != "" {
+		port, _ = strconv.Atoi(p)
+	}
+	// A fixed port keeps browser games' saves (stored per address) between runs.
+	if port == 0 {
+		port = 47821
+	}
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		ln, err = net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	port = ln.Addr().(*net.TCPAddr).Port
+	a.baseURL = fmt.Sprintf("http://127.0.0.1:%d", port)
+	ib, _ := json.Marshal(instanceInfo{Port: port, Token: a.token})
+	_ = os.WriteFile(instFile, ib, 0o600)
+
+	ui, _ := fs.Sub(uiFS, "ui")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/", a.api)
+	mux.HandleFunc("/play/", a.servePlay)
+	mux.Handle("/", http.FileServer(http.FS(ui)))
+
+	go a.worker()
+	go func() {
+		a.refresh()
+		a.ensureMenuShortcut()
+	}()
+	go func() {
+		t := time.NewTicker(30 * time.Minute)
+		for range t.C {
+			a.refresh()
+		}
+	}()
+	// Quit when the window has been closed for a while and nothing is running,
+	// unless the player asked the launcher to keep games updated in the background.
+	go func() {
+		for range time.NewTicker(5 * time.Second).C {
+			a.mu.Lock()
+			idle := time.Since(a.lastPing) > 40*time.Second && len(a.running) == 0 &&
+				!a.background && !a.store.Settings.KeepRunning
+			for _, j := range a.jobs {
+				if j.Phase == "Queued" || j.Phase == "Downloading" || j.Phase == "Installing" {
+					idle = false
+				}
+			}
+			a.mu.Unlock()
+			if idle && os.Getenv("CADIEUX_GAMES_NO_WINDOW") == "" {
+				log.Println("window closed, exiting")
+				_ = os.Remove(instFile)
+				os.Exit(0)
+			}
+		}
+	}()
+
+	if !a.background {
+		openWindow(dd, a.baseURL+"/#"+a.token, false)
+	}
+	log.Printf("Cadieux Games %s on %s (data in %s, background=%v)", Version, a.baseURL, dd, a.background)
+	log.Fatal(http.Serve(ln, mux))
+}

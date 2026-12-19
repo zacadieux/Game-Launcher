@@ -1,0 +1,6 @@
+{
+ "build": 10000,
+ "version": "1.0.0",
+ "notes": "Slinger joins the launcher, now playable offline",
+ "web": { "file": "slinger-1.0.0.zip", "sha256": "5d66de7d5bfd657da589a5c115d2c6b38be825f1b818c04fff832d4283a5811c" }
+}

@@ -1,0 +1,704 @@
+package main
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+const launcherJob = "_launcher"
+
+func newRequest(ctx context.Context, u string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if err == nil {
+		req.Header.Set("User-Agent", "CadieuxGames/"+Version)
+	}
+	return req, err
+}
+
+// ---------- queue ----------
+
+// enqueue adds a download. One download runs at a time so each finishes fast.
+func (a *App) enqueue(id string, _ bool) {
+	a.mu.Lock()
+	if j := a.jobs[id]; j != nil && (j.Phase == "Queued" || j.Phase == "Downloading" || j.Phase == "Installing") {
+		a.mu.Unlock()
+		return
+	}
+	if a.running[id] != nil {
+		a.mu.Unlock()
+		return
+	}
+	a.jobs[id] = &Job{Phase: "Queued"}
+	a.queue = append(a.queue, id)
+	a.mu.Unlock()
+	a.poke()
+}
+
+func (a *App) poke() {
+	select {
+	case a.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (a *App) removeFromQueueLocked(id string) {
+	q := a.queue[:0]
+	for _, x := range a.queue {
+		if x != id {
+			q = append(q, x)
+		}
+	}
+	a.queue = q
+}
+
+func (a *App) pause(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	j := a.jobs[id]
+	if j == nil {
+		return
+	}
+	switch j.Phase {
+	case "Queued":
+		a.removeFromQueueLocked(id)
+		j.Phase, j.Speed = "Paused", 0
+	case "Downloading":
+		j.stop = "pause"
+		if j.cancel != nil {
+			j.cancel()
+		}
+	}
+}
+
+func (a *App) resume(id string) {
+	a.mu.Lock()
+	j := a.jobs[id]
+	if j == nil || (j.Phase != "Paused" && j.Phase != "Failed") {
+		a.mu.Unlock()
+		return
+	}
+	j.Phase, j.Err, j.stop = "Queued", "", ""
+	a.queue = append(a.queue, id)
+	a.mu.Unlock()
+	a.poke()
+}
+
+func (a *App) cancelJob(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	j := a.jobs[id]
+	if j == nil {
+		return
+	}
+	switch j.Phase {
+	case "Downloading":
+		j.stop = "cancel"
+		if j.cancel != nil {
+			j.cancel()
+		}
+	case "Installing":
+		// too late to stop safely
+	default:
+		a.removeFromQueueLocked(id)
+		delete(a.jobs, id)
+		a.removeParts(id, "")
+	}
+}
+
+// removeParts deletes half-finished downloads for a game, except keep.
+func (a *App) removeParts(id, keep string) {
+	matches, _ := filepath.Glob(filepath.Join(a.dataDir, "downloads", id+"--*"))
+	for _, m := range matches {
+		if m != keep {
+			_ = os.Remove(m)
+		}
+	}
+}
+
+func (a *App) worker() {
+	for {
+		a.mu.Lock()
+		if len(a.queue) == 0 {
+			a.mu.Unlock()
+			<-a.wake
+			continue
+		}
+		id := a.queue[0]
+		a.queue = a.queue[1:]
+		j := a.jobs[id]
+		if j == nil || j.Phase != "Queued" {
+			a.mu.Unlock()
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		j.cancel, j.Phase, j.Done, j.Total, j.Speed = cancel, "Downloading", 0, 0, 0
+		a.mu.Unlock()
+
+		var err error
+		if id == launcherJob {
+			err = a.runLauncherUpdate(ctx)
+		} else {
+			err = a.installGame(ctx, id)
+		}
+		cancel()
+
+		a.mu.Lock()
+		switch {
+		case err == nil:
+			delete(a.jobs, id)
+		case ctx.Err() != nil && j.stop == "pause":
+			j.Phase, j.Speed, j.stop = "Paused", 0, ""
+		case ctx.Err() != nil && j.stop == "cancel":
+			delete(a.jobs, id)
+			a.removeParts(id, "")
+		default:
+			log.Printf("install %s: %v", id, err)
+			j.Phase, j.Err, j.Speed = "Failed", err.Error(), 0
+			a.emitLocked("error", id, a.titleOf(id)+": "+err.Error())
+		}
+		a.mu.Unlock()
+	}
+}
+
+// ---------- install ----------
+
+func (a *App) installGame(ctx context.Context, id string) error {
+	a.mu.Lock()
+	cg, ok := a.catGame(id)
+	f := a.feeds[id]
+	wasInstalled := a.store.Games[id] != nil && a.store.Games[id].Installed != nil
+	a.mu.Unlock()
+	if !ok {
+		return errors.New("game not in the catalog")
+	}
+	ff, kind := pickFile(f)
+	if ff == nil {
+		return fmt.Errorf("no download for %s yet", platformName())
+	}
+	src, err := fileURL(f, ff)
+	if err != nil {
+		return err
+	}
+	name := ff.File
+	if name == "" {
+		name = path.Base(strings.SplitN(src, "?", 2)[0])
+	}
+	name = filepath.Base(name)
+
+	dl := filepath.Join(a.dataDir, "downloads")
+	_ = os.MkdirAll(dl, 0o755)
+	file := filepath.Join(dl, id+"--"+name)
+	a.removeParts(id, file+".part")
+	if err := a.download(ctx, id, src, file, ff.Sha256); err != nil {
+		return err
+	}
+	defer os.Remove(file)
+
+	a.setPhase(id, "Installing")
+	dest := filepath.Join(a.gamesDir, id)
+	stage := dest + ".new"
+	_ = os.RemoveAll(stage)
+	if err := os.MkdirAll(stage, 0o755); err != nil {
+		return err
+	}
+	if err := unpack(file, name, stage, kind); err != nil {
+		_ = os.RemoveAll(stage)
+		return err
+	}
+
+	inst := &Installed{Version: f.Version, Build: f.Build, Kind: kind, InstalledAt: time.Now().Unix()}
+	if kind == "native" {
+		want := ff.Exec
+		if want == "" && cg.Exec != nil {
+			want = cg.Exec[platform]
+		}
+		ex, err := findExec(stage, want)
+		if err != nil {
+			_ = os.RemoveAll(stage)
+			return err
+		}
+		inst.Exec = ex
+		_ = os.Chmod(filepath.Join(stage, filepath.FromSlash(ex)), 0o755)
+	} else {
+		want := ff.Entry
+		if want == "" {
+			want = cg.Entry
+		}
+		en, err := findEntry(stage, want)
+		if err != nil {
+			_ = os.RemoveAll(stage)
+			return err
+		}
+		inst.Entry = en
+	}
+	size := dirSize(stage)
+
+	a.mu.Lock()
+	if a.running[id] != nil {
+		a.mu.Unlock()
+		_ = os.RemoveAll(stage)
+		return errors.New("close the game first, then update")
+	}
+	old := dest + ".old"
+	_ = os.RemoveAll(old)
+	if _, err := os.Stat(dest); err == nil {
+		if err := os.Rename(dest, old); err != nil {
+			a.mu.Unlock()
+			_ = os.RemoveAll(stage)
+			return err
+		}
+	}
+	if err := os.Rename(stage, dest); err != nil {
+		_ = os.Rename(old, dest)
+		a.mu.Unlock()
+		return err
+	}
+	g := a.gs(id)
+	g.Installed = inst
+	g.SizeBytes = size
+	a.recordChangeLocked(id, f)
+	if wasInstalled {
+		a.emitLocked("updated", id, fmt.Sprintf("%s updated to %s", cg.Title, f.Version))
+	} else {
+		a.emitLocked("installed", id, cg.Title+" is ready to play")
+	}
+	a.saveLocked()
+	a.mu.Unlock()
+	_ = os.RemoveAll(old)
+	if kind == "native" {
+		a.addShortcut(id, cg.Title, filepath.Join(dest, filepath.FromSlash(inst.Exec)))
+	}
+	return nil
+}
+
+func (a *App) setPhase(id, phase string) {
+	a.mu.Lock()
+	if j := a.jobs[id]; j != nil {
+		j.Phase, j.Speed = phase, 0
+	}
+	a.mu.Unlock()
+}
+
+type progressWriter struct {
+	a     *App
+	id    string
+	n     int64
+	lastN int64
+	t     time.Time
+	speed float64
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	p.n += int64(len(b))
+	if dt := time.Since(p.t).Seconds(); dt > .5 {
+		inst := float64(p.n-p.lastN) / dt
+		if p.speed == 0 {
+			p.speed = inst
+		} else {
+			p.speed = p.speed*.6 + inst*.4
+		}
+		p.t, p.lastN = time.Now(), p.n
+		n, s := p.n, p.speed
+		p.a.mu.Lock()
+		if j := p.a.jobs[p.id]; j != nil {
+			j.Done, j.Speed = n, s
+		}
+		p.a.mu.Unlock()
+	}
+	return len(b), nil
+}
+
+// download fetches src to dst, picking up a half-finished .part file where it
+// left off and retrying dropped connections. sum, when given, must match.
+func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
+	part := dst + ".part"
+	var lastErr error
+	for attempt := 0; attempt < 4; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(attempt*2) * time.Second):
+			}
+		}
+		lastErr = a.downloadOnce(ctx, id, src, part)
+		if lastErr == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		var he httpErr
+		if errors.As(lastErr, &he) && he.code >= 400 && he.code < 500 {
+			return lastErr
+		}
+		log.Printf("download %s attempt %d: %v", id, attempt+1, lastErr)
+	}
+	if lastErr != nil {
+		return fmt.Errorf("download failed: %v", lastErr)
+	}
+	if sum != "" {
+		got, err := fileSHA256(part)
+		if err != nil {
+			return err
+		}
+		if !strings.EqualFold(got, strings.TrimSpace(sum)) {
+			_ = os.Remove(part)
+			return errors.New("the download was damaged (checksum didn't match); try again")
+		}
+	}
+	return os.Rename(part, dst)
+}
+
+type httpErr struct{ code int }
+
+func (e httpErr) Error() string {
+	return fmt.Sprintf("server said %d %s", e.code, http.StatusText(e.code))
+}
+
+func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
+	var off int64
+	if st, err := os.Stat(part); err == nil {
+		off = st.Size()
+	}
+	req, err := newRequest(ctx, src)
+	if err != nil {
+		return err
+	}
+	if off > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", off))
+	}
+	client := &http.Client{Transport: a.client.Transport} // no overall timeout for big files
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	flags := os.O_CREATE | os.O_WRONLY
+	switch resp.StatusCode {
+	case 206:
+		flags |= os.O_APPEND
+	case 200:
+		flags |= os.O_TRUNC
+		off = 0
+	case 416:
+		return nil // already have all of it
+	default:
+		return httpErr{resp.StatusCode}
+	}
+	total := int64(-1)
+	if resp.ContentLength >= 0 {
+		total = off + resp.ContentLength
+	}
+	a.mu.Lock()
+	if j := a.jobs[id]; j != nil {
+		j.Total, j.Done = total, off
+	}
+	a.mu.Unlock()
+	out, err := os.OpenFile(part, flags, 0o644)
+	if err != nil {
+		return err
+	}
+	pw := &progressWriter{a: a, id: id, n: off, lastN: off, t: time.Now()}
+	_, err = io.Copy(io.MultiWriter(out, pw), resp.Body)
+	cerr := out.Close()
+	a.mu.Lock()
+	if j := a.jobs[id]; j != nil {
+		j.Done = pw.n
+	}
+	a.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if total > 0 && pw.n < total {
+		return io.ErrUnexpectedEOF
+	}
+	return cerr
+}
+
+func fileSHA256(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// ---------- unpacking ----------
+
+func unpack(file, name, dest, kind string) error {
+	lower := strings.ToLower(name)
+	switch {
+	case strings.HasSuffix(lower, ".deb"):
+		if _, err := exec.LookPath("dpkg-deb"); err != nil {
+			return errors.New("dpkg-deb is needed to unpack .deb games")
+		}
+		out, err := exec.Command("dpkg-deb", "-x", file, dest).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("unpack failed: %s", strings.TrimSpace(string(out)))
+		}
+		return nil
+	case strings.HasSuffix(lower, ".zip"):
+		return unzip(file, dest)
+	case strings.HasSuffix(lower, ".tar.gz"), strings.HasSuffix(lower, ".tgz"):
+		return untargz(file, dest)
+	case strings.HasSuffix(lower, ".html"), strings.HasSuffix(lower, ".htm"):
+		target := "index.html"
+		if kind == "native" {
+			target = name
+		}
+		return copyFile(file, filepath.Join(dest, target), 0o644)
+	default:
+		return copyFile(file, filepath.Join(dest, name), 0o755)
+	}
+}
+
+func safeJoin(root, name string) (string, error) {
+	p := filepath.Join(root, filepath.FromSlash(name))
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("bad path in archive: %s", name)
+	}
+	return p, nil
+}
+
+func unzip(file, dest string) error {
+	r, err := zip.OpenReader(file)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	for _, f := range r.File {
+		p, err := safeJoin(dest, f.Name)
+		if err != nil {
+			return err
+		}
+		if f.FileInfo().IsDir() {
+			_ = os.MkdirAll(p, 0o755)
+			continue
+		}
+		if f.Mode()&fs.ModeSymlink != 0 {
+			continue
+		}
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		mode := f.Mode().Perm()
+		if mode == 0 {
+			mode = 0o644
+		}
+		mode |= 0o200
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		w, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+		if err != nil {
+			rc.Close()
+			return err
+		}
+		_, err = io.Copy(w, rc)
+		rc.Close()
+		w.Close()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func untargz(file, dest string) error {
+	fh, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	gz, err := gzip.NewReader(fh)
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		p, err := safeJoin(dest, h.Name)
+		if err != nil {
+			return err
+		}
+		switch h.Typeflag {
+		case tar.TypeDir:
+			_ = os.MkdirAll(p, 0o755)
+		case tar.TypeReg:
+			_ = os.MkdirAll(filepath.Dir(p), 0o755)
+			w, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fs.FileMode(h.Mode).Perm()|0o200)
+			if err != nil {
+				return err
+			}
+			_, err = io.Copy(w, tr)
+			w.Close()
+			if err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func copyFile(src, dst string, mode fs.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// findExec returns the game's program, relative to root, with forward slashes.
+func findExec(root, want string) (string, error) {
+	if want != "" {
+		if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(want))); err == nil && !st.IsDir() {
+			return filepath.ToSlash(want), nil
+		}
+	}
+	var cands []string
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if strings.Count(rel, "/") > 3 {
+			return nil
+		}
+		low := strings.ToLower(d.Name())
+		if platform == "windows" {
+			if strings.HasSuffix(low, ".exe") && !strings.HasPrefix(low, "unins") && !strings.Contains(low, "crash") {
+				cands = append(cands, rel)
+			}
+			return nil
+		}
+		if strings.HasPrefix(rel, "usr/games/") || strings.HasPrefix(rel, "usr/bin/") || strings.HasSuffix(low, ".appimage") || strings.HasSuffix(low, ".x86_64") {
+			cands = append(cands, rel)
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.Mode()&0o111 != 0 && !strings.Contains(low, ".so") && !strings.HasSuffix(low, ".sh") {
+			cands = append(cands, rel)
+		}
+		return nil
+	})
+	if len(cands) == 0 {
+		return "", errors.New("couldn't find the game's program in the download")
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		si, sj := strings.Count(cands[i], "/"), strings.Count(cands[j], "/")
+		pi, pj := strings.HasPrefix(cands[i], "usr/games/"), strings.HasPrefix(cands[j], "usr/games/")
+		if pi != pj {
+			return pi
+		}
+		if si != sj {
+			return si < sj
+		}
+		return cands[i] < cands[j]
+	})
+	return cands[0], nil
+}
+
+func findEntry(root, want string) (string, error) {
+	if want != "" {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(want))); err == nil {
+			return filepath.ToSlash(want), nil
+		}
+	}
+	best := ""
+	score := func(r string) int {
+		s := strings.Count(r, "/") * 10
+		if !strings.HasPrefix(strings.ToLower(path.Base(r)), "index.") {
+			s += 5
+		}
+		return s
+	}
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		low := strings.ToLower(d.Name())
+		if !strings.HasSuffix(low, ".html") && !strings.HasSuffix(low, ".htm") {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if best == "" || score(rel) < score(best) {
+			best = rel
+		}
+		return nil
+	})
+	if best == "" {
+		return "", errors.New("no .html page found in the download")
+	}
+	return best, nil
+}
+
+func (a *App) uninstall(id string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.running[id] != nil {
+		return errors.New("close the game first")
+	}
+	if j := a.jobs[id]; j != nil && (j.Phase == "Downloading" || j.Phase == "Installing") {
+		return errors.New("wait for the download to finish, or cancel it")
+	}
+	delete(a.jobs, id)
+	a.removeFromQueueLocked(id)
+	a.removeParts(id, "")
+	if lg, i := a.localGame(id); i >= 0 {
+		a.store.Local = append(a.store.Local[:i], a.store.Local[i+1:]...)
+		if lg.Kind == "web" {
+			_ = os.RemoveAll(filepath.Join(a.gamesDir, id))
+		}
+		delete(a.store.Games, id)
+		a.saveLocked()
+		return nil
+	}
+	if err := os.RemoveAll(filepath.Join(a.gamesDir, id)); err != nil {
+		return err
+	}
+	if g := a.store.Games[id]; g != nil {
+		g.Installed, g.SizeBytes, g.LastCrash = nil, 0, nil
+	}
+	a.removeShortcut(id, a.titleOf(id))
+	a.saveLocked()
+	return nil
+}
