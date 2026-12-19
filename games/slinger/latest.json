@@ -1,6 +1,6 @@
 {
- "build": 10001,
- "version": "1.0.1",
- "notes": "Performance update: the city is drawn in blocks so unseen areas and shadows are skipped, lighter car and tree models, about a third of the memory, and automatic resolution when the frame rate drops.",
- "web": { "file": "slinger-1.0.1.zip", "sha256": "57f05846e0f51cd0b6e42eeb7d114d2eebdcb0161b12b939f28f50c5bc23a4e0" }
+ "build": 10002,
+ "version": "1.0.2",
+ "notes": "New moves: hold Space to charge a super jump, Shift for an air dash, C/Ctrl to dive into a ground slam that throws cars or power-slide, ledge vaults and landing rolls.",
+ "web": { "file": "slinger-1.0.2.zip", "sha256": "be437b795c1e12818577a6a4d1f91f368ed9caa57bd9c3e599c8f841d44c2b53" }
 }
