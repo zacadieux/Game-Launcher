@@ -1,6 +1,6 @@
 {
- "build": 10002,
- "version": "1.0.2",
- "notes": "New moves: hold Space to charge a super jump, Shift for an air dash, C/Ctrl to dive into a ground slam that throws cars or power-slide, ledge vaults and landing rolls.",
- "web": { "file": "slinger-1.0.2.zip", "sha256": "be437b795c1e12818577a6a4d1f91f368ed9caa57bd9c3e599c8f841d44c2b53" }
+ "build": 10003,
+ "version": "1.0.3",
+ "notes": "Better streets and shores: lane arrows, bus lanes, planted medians and less repetitive asphalt; sea walls, a waterfront promenade with railings, benches and lamps, boulders and piers. Less glare and flicker on glass, water and cars.",
+ "web": { "file": "slinger-1.0.3.zip", "sha256": "0459295e8f2fb56a9f5f5e7a6cd549aee69a77e54a9850f0e11d1d8fe1c59f24" }
 }
