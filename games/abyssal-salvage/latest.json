@@ -1,0 +1,6 @@
+{
+ "build": 10000,
+ "version": "1.0.0",
+ "notes": "Abyssal Salvage joins the launcher, now playable offline",
+ "web": { "file": "abyssal-salvage-1.0.0.zip", "sha256": "b0a673575a28c60fe32fc2bdc4bdbc309dabddabc3ee09972bb1b6ff8eb84510" }
+}
