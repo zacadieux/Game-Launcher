@@ -25,11 +25,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
-const Version = "1.2.0"
+const Version = "1.2.1"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -347,6 +348,18 @@ func dirSize(p string) int64 {
 
 // ---------- main ----------
 
+// persistentToken keeps the same key across restarts, so a launcher window
+// that's already open keeps working after the launcher updates and restarts.
+func persistentToken(dd string) string {
+	p := filepath.Join(dd, "token")
+	if b, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(b))) >= 32 {
+		return strings.TrimSpace(string(b))
+	}
+	t := randomToken()
+	_ = os.WriteFile(p, []byte(t), 0o600)
+	return t
+}
+
 func randomToken() string {
 	b := make([]byte, 18)
 	_, _ = rand.Read(b)
@@ -399,7 +412,7 @@ func main() {
 		running:    map[string]*exec.Cmd{},
 		startedAt:  map[string]time.Time{},
 		stopped:    map[string]bool{},
-		token:      randomToken(),
+		token:      persistentToken(dd),
 		background: *background,
 		lastPing:   time.Now().Add(60 * time.Second), // grace while the window opens
 		client:     &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}},

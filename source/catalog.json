@@ -37,16 +37,6 @@
       "accent": "#19c2b0",
       "art": "dive",
       "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/abyssal-salvage/latest.json"
-    },
-    {
-      "id": "sea-seeker",
-      "title": "Sea Seeker",
-      "tagline": "Sail, fight pirates, find island treasure",
-      "description": "A 3D sailing adventure with changing weather, ship upgrades, a crew to hire, pirate battles and treasure hidden on islands.",
-      "genre": "Adventure",
-      "accent": "#e0b04a",
-      "art": "sail",
-      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/sea-seeker/latest.json"
     }
   ]
 }

@@ -24,6 +24,17 @@
   let lastInfo = '';
   let lastShelf = '';
   let lastBanners = '';
+  let lost = '';
+  function setLost(kind) {
+    if (lost === kind) return;
+    lost = kind;
+    lastBanners = '';
+    if (state) renderBanners();
+    else $('#banners').innerHTML = lostBanner();
+  }
+  const lostBanner = () => lost === 'stale'
+    ? `<div class="notice off"><span>This window is from an older launcher session, so it can't install or play games. Close it and open Cadieux Creations from your app menu.</span></div>`
+    : lost ? `<div class="notice off"><span>Lost connection to the launcher. Reconnecting… If this doesn't clear, open Cadieux Creations from your app menu.</span></div>` : '';
 
   // ---------- helpers ----------
 
@@ -32,9 +43,20 @@
     if (body instanceof FormData) opts.body = body;
     else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
     const qs = action === 'state' ? '?since=' + Math.max(eventSeq, 0) : '';
-    const r = await fetch('/api/' + action + (id ? '/' + id : '') + qs, opts);
+    let r;
+    try {
+      r = await fetch('/api/' + action + (id ? '/' + id : '') + qs, opts);
+    } catch {
+      setLost('gone');
+      throw new Error("Can't reach the launcher right now. Open Cadieux Creations from your app menu, then try again.");
+    }
+    if (r.status === 403) {
+      setLost('stale');
+      throw new Error('This window is from an older launcher session. Open Cadieux Creations from your app menu.');
+    }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'Something went wrong');
+    if (lost) { lost = ''; location.reload(); }
     return data;
   }
 
@@ -313,7 +335,7 @@
   }
 
   function renderBanners() {
-    let html = '';
+    let html = lostBanner();
     if (state.offline) html += `<div class="notice off"><span>You're offline. Installed games still play; updates will be checked when you're back online.</span></div>`;
     const u = state.launcherUpdate;
     if (u) {

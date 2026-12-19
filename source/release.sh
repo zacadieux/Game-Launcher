@@ -1,0 +1,59 @@
+#!/bin/sh
+# Build the .deb and Windows zip for the version in main.go, and copy them
+# plus a fresh update/latest.json into the Game-Launcher repo checkout ($1).
+set -e
+cd "$(dirname "$0")"
+V=$(sed -n 's/^const Version = "\(.*\)"/\1/p' main.go)
+NOTES=${NOTES:-"Bug fixes"}
+G=${1:-/home/claude/game-launcher}
+R=build/deb; rm -rf $R; mkdir -p $R/DEBIAN $R/usr/bin $R/usr/share/applications $R/usr/share/doc/cadieux-games
+GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o $R/usr/bin/cadieux-games .
+for s in 256 128 64 48; do mkdir -p $R/usr/share/icons/hicolor/${s}x${s}/apps; cp build/icon$s.png $R/usr/share/icons/hicolor/${s}x${s}/apps/cadieux-games.png; done
+cat > $R/usr/share/applications/cadieux-games.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Cadieux Creations
+GenericName=Game Launcher
+Comment=Download, update and play all the Cadieux games
+Keywords=games;launcher;Cadieux Games;
+Exec=cadieux-games
+Icon=cadieux-games
+Terminal=false
+Categories=Game;
+StartupWMClass=cadieux-games
+EOF
+cat > $R/DEBIAN/control <<EOF
+Package: cadieux-games
+Version: $V
+Section: games
+Priority: optional
+Architecture: amd64
+Depends: dpkg, xdg-utils
+Recommends: chromium-browser | chromium | google-chrome-stable | microsoft-edge-stable, pkexec | policykit-1
+Maintainer: Cadieux Carpentry LLC <noreply@cadicarp.com>
+Description: Cadieux Creations game launcher
+ One place to download, update and play Heavy Diggin', Slinger,
+ Abyssal Salvage, Sea Seeker and every other Cadieux game. Games install for
+ your user only, update themselves, and browser games play offline.
+EOF
+echo "Cadieux Creations launcher. Copyright Cadieux Carpentry LLC." > $R/usr/share/doc/cadieux-games/copyright
+rm -f build/*.deb build/*.zip
+dpkg-deb --root-owner-group -Zxz --build $R build/cadieux-games_${V}_amd64.deb >/dev/null
+W=build/win/CadieuxGames; rm -rf build/win; mkdir -p $W
+GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui -s -w" -o $W/CadieuxGames.exe .
+printf 'Cadieux Creations %s for Windows (64-bit)\r\n\r\nRun CadieuxGames.exe. Nothing to install: it adds itself to the Start menu as Cadieux Creations the first time, and games and settings go in %%LOCALAPPDATA%%\\CadieuxGames.\r\nIt opens in Microsoft Edge app mode, which every Windows 10/11 PC has.\r\nIf SmartScreen says it does not recognise the app, choose "More info" and "Run anyway".\r\nLater versions update themselves from inside the launcher.\r\n' $V > $W/README.txt
+(cd build/win && zip -qr ../CadieuxGames-${V}-windows.zip CadieuxGames)
+[ -d "$G/update" ] || exit 0
+rm -f $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip
+cp build/cadieux-games_${V}_amd64.deb build/CadieuxGames-${V}-windows.zip $G/update/
+D=$(sha256sum build/cadieux-games_${V}_amd64.deb|cut -d' ' -f1); Z=$(sha256sum build/CadieuxGames-${V}-windows.zip|cut -d' ' -f1)
+cat > $G/update/latest.json <<EOF
+{
+ "version": "$V",
+ "notes": "$NOTES",
+ "linux": { "file": "cadieux-games_${V}_amd64.deb", "sha256": "$D" },
+ "windows": { "file": "CadieuxGames-${V}-windows.zip", "sha256": "$Z" }
+}
+EOF
+mkdir -p $G/source && cp *.go go.mod catalog.json release.sh $G/source/ && cp -r ui $G/source/
+echo "Released $V"
