@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 V=$(sed -n 's/^const Version = "\(.*\)"/\1/p' main.go)
-NOTES=${NOTES:-"Bug fixes"}
+NOTES=$(printf '%s' "${NOTES:-Bug fixes}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 G=${1:-/home/claude/game-launcher}
 R=build/deb; rm -rf $R; mkdir -p $R/DEBIAN $R/usr/bin $R/usr/share/applications $R/usr/share/doc/cadieux-games
 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o $R/usr/bin/cadieux-games .

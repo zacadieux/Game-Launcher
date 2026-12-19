@@ -1,6 +1,6 @@
 {
  "version": "1.2.1",
- "notes": "Fixes installs failing with "Failed to fetch" after the launcher updated itself; an open window now reconnects on its own",
+ "notes": "Fixes installs failing with \"Failed to fetch\" after the launcher updated itself; an open window now reconnects on its own",
  "linux": { "file": "cadieux-games_1.2.1_amd64.deb", "sha256": "d1b7d50438dcd4d091c017872165e80e335ce957049a72d227cb2250b839ca95" },
  "windows": { "file": "CadieuxGames-1.2.1-windows.zip", "sha256": "6e962140420ba3bb9ce0b6969eda84fd4a74263d419d643db2af95ae1e0896dc" }
 }
