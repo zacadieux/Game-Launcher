@@ -1,4 +1,4 @@
-// Cadieux Games: a launcher that downloads, updates and plays all of Zac's games.
+// Cadieux Creations: a launcher that downloads, updates and plays all of Zac's games.
 //
 // It runs a small web server on 127.0.0.1 and shows its window in an app-mode
 // Chromium/Edge window (or the default browser when none is found).
@@ -29,7 +29,11 @@ import (
 	"time"
 )
 
-const Version = "1.1.0"
+const Version = "1.2.0"
+
+// appName is the name people see. Package, program and folder names stay
+// "cadieux-games" so existing installs keep their games and update in place.
+const appName = "Cadieux Creations"
 
 // Where the shared game list lives. Add a game to this file in the
 // Game-Launcher repo and every launcher picks it up on its next refresh.
@@ -146,6 +150,7 @@ type Store struct {
 	Local          []LocalGame           `json:"local"`
 	Settings       Settings              `json:"settings"`
 	MenuShortcutOK bool                  `json:"menuShortcutOK,omitempty"`
+	MenuName       string                `json:"menuName,omitempty"`
 }
 
 type Job struct {
@@ -316,7 +321,7 @@ func (a *App) localGame(id string) (LocalGame, int) {
 
 func (a *App) titleOf(id string) string {
 	if id == launcherJob {
-		return "Cadieux Games"
+		return appName
 	}
 	if g, ok := a.catGame(id); ok {
 		return g.Title
@@ -402,6 +407,9 @@ func main() {
 	_ = os.MkdirAll(a.gamesDir, 0o755)
 	_ = os.MkdirAll(filepath.Join(dd, "logs"), 0o755)
 	a.load()
+	if a.store.Settings.StartOnLogin {
+		_ = setStartOnLogin(true) // refresh the login entry (e.g. after a rename)
+	}
 
 	port := 0
 	if p := os.Getenv("CADIEUX_GAMES_PORT"); p != "" {
@@ -464,6 +472,6 @@ func main() {
 	if !a.background {
 		openWindow(dd, a.baseURL+"/#"+a.token, false)
 	}
-	log.Printf("Cadieux Games %s on %s (data in %s, background=%v)", Version, a.baseURL, dd, a.background)
+	log.Printf(appName+" %s on %s (data in %s, background=%v)", Version, a.baseURL, dd, a.background)
 	log.Fatal(http.Serve(ln, mux))
 }

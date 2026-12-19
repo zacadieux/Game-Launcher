@@ -325,7 +325,7 @@
       } else if (u.canInstall) {
         right = `<button class="ghost" data-act="launcherUpdate">${j ? 'Try again' : 'Update and restart'}</button>`;
       }
-      html += `<div class="notice"><span>Cadieux Games ${esc(u.version)} is ready${u.notes ? ': ' + esc(u.notes) : '.'}${j && j.error ? ` <span class="warn-inline">${esc(j.error)}</span>` : ''}</span>${right}</div>`;
+      html += `<div class="notice"><span>Cadieux Creations ${esc(u.version)} is ready${u.notes ? ': ' + esc(u.notes) : '.'}${j && j.error ? ` <span class="warn-inline">${esc(j.error)}</span>` : ''}</span>${right}</div>`;
     }
     if (html !== lastBanners) { $('#banners').innerHTML = html; lastBanners = html; }
   }
@@ -335,7 +335,7 @@
       if (eventSeq < 0) continue; // don't replay old news when the window opens
       toast(e.text);
       if (state.settings.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-        try { new Notification('Cadieux Games', { body: e.text, icon: 'icon.svg' }); } catch {}
+        try { new Notification('Cadieux Creations', { body: e.text, icon: 'icon.svg' }); } catch {}
       }
     }
   }
@@ -620,7 +620,7 @@
     $('#setNotify').checked = !!s.notify;
     $('#setLoginRow').hidden = !state?.canStartOnLogin;
     $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
-    $('#aboutText').textContent = state ? `Cadieux Games ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
+    $('#aboutText').textContent = state ? `Cadieux Creations ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
     $('#settingsDlg').showModal();
   };
   async function saveSettings(e) {

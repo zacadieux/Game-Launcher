@@ -110,7 +110,7 @@ func openPath(p string) {
 func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 func startMenuDir() string {
-	return filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Cadieux Games")
+	return filepath.Join(os.Getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", appName)
 }
 
 func windowsShortcut(lnk, target, workdir string) {
@@ -147,7 +147,7 @@ func (a *App) addShortcut(id, title, execPath string) {
 				break
 			}
 		}
-		entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nComment=Installed by Cadieux Games\nExec=\"%s\"\nPath=%s\nIcon=%s\nTerminal=false\nCategories=Game;\nStartupWMClass=%s\n",
+		entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nComment=Installed by Cadieux Creations\nExec=\"%s\"\nPath=%s\nIcon=%s\nTerminal=false\nCategories=Game;\nStartupWMClass=%s\n",
 			title, execPath, filepath.Dir(execPath), icon, filepath.Base(execPath))
 		_ = os.WriteFile(filepath.Join(dir, "cadieux-games-"+id+".desktop"), []byte(entry), 0o644)
 	case "windows":
@@ -169,16 +169,28 @@ func (a *App) removeShortcut(id, title string) {
 // On Windows the launcher is a plain .exe, so give it a Start menu entry once.
 func (a *App) ensureMenuShortcut() {
 	a.mu.Lock()
-	done := a.store.MenuShortcutOK
+	done := a.store.MenuShortcutOK && a.store.MenuName == appName
 	a.mu.Unlock()
 	if done || platform != "windows" {
 		return
 	}
+	// moving from the old name: carry game shortcuts into the new Start menu folder
+	oldDir := filepath.Join(filepath.Dir(startMenuDir()), "Cadieux Games")
+	if st, err := os.Stat(oldDir); err == nil && st.IsDir() && oldDir != startMenuDir() {
+		_ = os.Remove(filepath.Join(oldDir, "Cadieux Games.lnk"))
+		_ = os.MkdirAll(startMenuDir(), 0o755)
+		if ents, err := os.ReadDir(oldDir); err == nil {
+			for _, e := range ents {
+				_ = os.Rename(filepath.Join(oldDir, e.Name()), filepath.Join(startMenuDir(), e.Name()))
+			}
+		}
+		_ = os.Remove(oldDir)
+	}
 	if self, err := os.Executable(); err == nil {
-		windowsShortcut(filepath.Join(startMenuDir(), "Cadieux Games.lnk"), self, filepath.Dir(self))
+		windowsShortcut(filepath.Join(startMenuDir(), appName+".lnk"), self, filepath.Dir(self))
 	}
 	a.mu.Lock()
-	a.store.MenuShortcutOK = true
+	a.store.MenuShortcutOK, a.store.MenuName = true, appName
 	a.saveLocked()
 	a.mu.Unlock()
 }
@@ -205,7 +217,7 @@ func setStartOnLogin(on bool) error {
 			self = "cadieux-games"
 		}
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
-		return os.WriteFile(p, []byte(fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Cadieux Games\nComment=Keeps your games up to date\nExec=%s --background\nIcon=cadieux-games\nTerminal=false\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n", self)), 0o644)
+		return os.WriteFile(p, []byte(fmt.Sprintf("[Desktop Entry]\nType=Application\nName=Cadieux Creations\nComment=Keeps your games up to date\nExec=%s --background\nIcon=cadieux-games\nTerminal=false\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n", self)), 0o644)
 	case "windows":
 		key := `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 		var cmd *exec.Cmd

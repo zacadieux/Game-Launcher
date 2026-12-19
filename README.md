@@ -1,8 +1,10 @@
-# Cadieux Games
+# Cadieux Creations
 
-The launcher for all the Cadieux games. It downloads each game, keeps it up to date, and plays it.
+The launcher for all the Cadieux games (it was called Cadieux Games before 1.2.0). It downloads each game, keeps it up to date, and plays it.
 
-- **Linux (Ubuntu):** install `update/cadieux-games_<version>_amd64.deb`, then open **Cadieux Games** from the app menu.
+Behind the scenes the package, program and data folder keep the name `cadieux-games` / `CadieuxGames`, so existing installs update in place and keep their games.
+
+- **Linux (Ubuntu):** install `update/cadieux-games_<version>_amd64.deb`, then open **Cadieux Creations** from the app menu.
 - **Windows:** unzip `update/CadieuxGames-<version>-windows.zip` and run `CadieuxGames.exe`.
 
 Games install for your user only (no admin password): `~/.local/share/cadieux-games` on Linux, `%LOCALAPPDATA%\CadieuxGames` on Windows.

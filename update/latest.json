@@ -1,6 +1,6 @@
 {
- "version": "1.1.0",
- "notes": "Download queue with pause and resume, crash reports, per-game launch options and update settings, release history, search and filters, controller support, and updates that install themselves",
- "linux": { "file": "cadieux-games_1.1.0_amd64.deb", "sha256": "e95d90fcd0807f89ddc23e3b5f11fe9657e454f6096ccc970be1da9335bfc76d" },
- "windows": { "file": "CadieuxGames-1.1.0-windows.zip", "sha256": "1285c851908be80276b17405759f15681bada1076c2d245b23043543a616ec11" }
+ "version": "1.2.0",
+ "notes": "The launcher is now called Cadieux Creations",
+ "linux": { "file": "cadieux-games_1.2.0_amd64.deb", "sha256": "a6820e45effa595f81a7efe55f3a8f91c7c7ac6c6b00f1fea7b12cc888ea1491" },
+ "windows": { "file": "CadieuxGames-1.2.0-windows.zip", "sha256": "c34cb949958376d770eafb5e3189eb73711ebc03359351b62028a0ada7a8de7d" }
 }
