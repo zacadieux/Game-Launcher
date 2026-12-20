@@ -198,7 +198,27 @@
       ${a.err ? `<p class="warn">${esc(a.err)}</p>` : ''}
       ${unavailable}${crash}
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}`;
+      ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}
+      ${g.installed ? `<div class="links">
+        ${!(g.local && (g.installedKind || g.kind) === 'native') ? '<button class="link" data-act="folder">Open game folder</button>' : ''}
+        <button class="link danger" data-act="uninstall" ${g.running || (g.job && g.job.phase !== 'Failed' && g.job.phase !== 'Paused') ? 'disabled' : ''}>${g.local ? 'Remove from launcher' : 'Uninstall'}</button>
+      </div>` : ''}`;
+  }
+
+  // a styled yes/no box (the browser's own confirm looks out of place)
+  function askConfirm(title, body, ok, danger) {
+    return new Promise((resolve) => {
+      const d = $('#confirmDlg');
+      $('#cTitle').textContent = title;
+      $('#cBody').textContent = body;
+      const okBtn = $('#cOk');
+      okBtn.textContent = ok;
+      okBtn.classList.toggle('danger-btn', !!danger);
+      d.returnValue = '';
+      d.onclose = () => resolve(d.returnValue === 'ok');
+      d.showModal();
+      okBtn.focus();
+    });
   }
 
   function changesHTML(g) {
@@ -387,14 +407,18 @@
     try {
       switch (action) {
         case 'uninstall': {
-          const what = g.local ? `Remove ${g.title} from the launcher?` : `Uninstall ${g.title}? Your saves stay on this computer.`;
-          if (!confirm(what)) return;
+          const size = g.sizeBytes ? ` This frees ${fmtBytes(g.sizeBytes)}.` : '';
+          const ok = g.local
+            ? await askConfirm(`Remove ${g.title}?`, (g.kind === 'native' ? 'It comes off the launcher; the program itself stays where it is on your computer.' : 'Its copy in the launcher is deleted.') + size, 'Remove', true)
+            : await askConfirm(`Uninstall ${g.title}?`, `Its files are deleted from this computer.${size} Your saves and play time are kept, so they're still there if you install it again.`, 'Uninstall', true);
+          if (!ok) return;
           await api('uninstall', id);
-          toast(g.local ? 'Removed' : `Uninstalled ${g.title}`);
+          toast(g.local ? `Removed ${g.title}` : `Uninstalled ${g.title}${g.sizeBytes ? `, freed ${fmtBytes(g.sizeBytes)}` : ''}`);
+          if ($('#settingsDlg').open) setTimeout(renderInstalledList, 300);
           break;
         }
         case 'repair':
-          if (!confirm(`Download ${g.title} again and replace its files? Saves aren't touched.`)) return;
+          if (!(await askConfirm(`Repair ${g.title}?`, "It's downloaded again and its files are replaced. Saves aren't touched.", 'Repair'))) return;
           await api('repair', id);
           tab = 'overview';
           break;
@@ -642,6 +666,7 @@
     $('#setNotify').checked = !!s.notify;
     $('#setLoginRow').hidden = !state?.canStartOnLogin;
     $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
+    renderInstalledList();
     $('#aboutText').textContent = state ? `Cadieux Creations ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
     $('#settingsDlg').showModal();
   };
@@ -654,6 +679,23 @@
     catch (err) { toast(err.message); if (e?.target) e.target.checked = !e.target.checked; }
   }
   ['#setAuto', '#setKeep', '#setLogin', '#setNotify'].forEach((id) => $(id).addEventListener('change', saveSettings));
+  function renderInstalledList() {
+    const list = (state?.games || []).filter((g) => g.installed).sort((a, b) => b.sizeBytes - a.sizeBytes);
+    $('#installedList').innerHTML = list.length
+      ? list.map((g) => `<li><span class="il-name">${esc(g.title)}</span><span class="muted">${g.sizeBytes ? fmtBytes(g.sizeBytes) : ''}</span>
+          <button type="button" class="ghost small-btn" data-uninstall="${esc(g.id)}" ${g.running ? 'disabled title="Close the game first"' : ''}>${g.local ? 'Remove' : 'Uninstall'}</button></li>`).join('')
+      : '<li class="muted">No games installed.</li>';
+    $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
+  }
+  $('#installedList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-uninstall]');
+    if (!b) return;
+    e.preventDefault();
+    await act('uninstall', b.dataset.uninstall);
+    await poll();
+    renderInstalledList();
+  });
+
   $('#openGames').onclick = () => api('folder').catch((err) => toast(err.message));
 
   poll();

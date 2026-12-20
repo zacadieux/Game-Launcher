@@ -1,6 +1,6 @@
 {
- "version": "1.2.1",
- "notes": "Fixes installs failing with \"Failed to fetch\" after the launcher updated itself; an open window now reconnects on its own",
- "linux": { "file": "cadieux-games_1.2.1_amd64.deb", "sha256": "d1b7d50438dcd4d091c017872165e80e335ce957049a72d227cb2250b839ca95" },
- "windows": { "file": "CadieuxGames-1.2.1-windows.zip", "sha256": "6e962140420ba3bb9ce0b6969eda84fd4a74263d419d643db2af95ae1e0896dc" }
+ "version": "1.3.0",
+ "notes": "Uninstall games from their page or from Settings, which now lists installed games and their sizes",
+ "linux": { "file": "cadieux-games_1.3.0_amd64.deb", "sha256": "add6da05432395fd94bde145fd347eb5803ef45ba22e6c4e5afac4fd8d8465ab" },
+ "windows": { "file": "CadieuxGames-1.3.0-windows.zip", "sha256": "63fc21060f5b3e4954745a3f751f054bf8c1d85733af4de5220ab0640340bd45" }
 }

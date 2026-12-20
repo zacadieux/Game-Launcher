@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.2.1"
+const Version = "1.3.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.

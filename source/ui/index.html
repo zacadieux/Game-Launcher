@@ -76,12 +76,25 @@
     <label class="check"><input type="checkbox" id="setKeep"> <span>Keep updating after I close the window<small>The launcher stays running quietly so games are ready when you want them.</small></span></label>
     <label class="check" id="setLoginRow"><input type="checkbox" id="setLogin"> <span>Start when I log in<small>Opens quietly in the background to check for updates.</small></span></label>
     <label class="check"><input type="checkbox" id="setNotify"> <span>Notify me when a game is ready or updated</span></label>
+    <h3 class="sub">Installed games</h3>
+    <ul class="installed-list" id="installedList"></ul>
     <p class="muted" id="whereText"></p>
     <div class="row">
       <button type="button" class="ghost" id="openGames">Open games folder</button>
       <button class="primary" value="close">Done</button>
     </div>
     <p class="muted small" id="aboutText"></p>
+  </form>
+</dialog>
+
+<dialog id="confirmDlg">
+  <form method="dialog">
+    <h2 id="cTitle"></h2>
+    <p id="cBody" class="muted"></p>
+    <div class="row">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button value="ok" id="cOk" class="primary"></button>
+    </div>
   </form>
 </dialog>
 
