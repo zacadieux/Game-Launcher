@@ -1,6 +1,6 @@
 {
- "build": 10005,
- "version": "1.0.5",
- "notes": "New start menu with Play, Controls and Settings tabs (graphics, sensitivity, field of view, volume). Flying and swinging effects: contrails, shock diamonds, wall splats, speed blur. Cars are solid, traffic stops for you, wrecks burn and explode, damaged buildings catch fire.",
- "web": { "file": "slinger-1.0.5.zip", "sha256": "f8954cf969542804fb6ce65a7af3a1d24509c96ad5010789c51a5a3082be6f76" }
+ "build": 10006,
+ "version": "1.0.6",
+ "notes": "Slinger's suit is now full powered armour: navy plates with copper trim, segmented armour on the abdomen and limbs, visible hinges and pistons at the joints, armoured hands, boots and helmet.",
+ "web": { "file": "slinger-1.0.6.zip", "sha256": "794d21d97b5b0f97db8026383785be933f25e960c30ac24803567522aa05035a" }
 }
