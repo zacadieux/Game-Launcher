@@ -1,6 +1,6 @@
 {
- "build": 10004,
- "version": "1.0.4",
- "notes": "New hero design (navy suit, copper armour, new helmet). Better swinging: smarter anchors, a line that catches and twangs, perfect-release boosts. More realistic destruction: towers break into sections, facade panels fall off, cars get crushed, rubble smoulders.",
- "web": { "file": "slinger-1.0.4.zip", "sha256": "fd6d3fa3b841e6d552eed3910038cea96d1b9bc14da595911f7065095504de89" }
+ "build": 10005,
+ "version": "1.0.5",
+ "notes": "New start menu with Play, Controls and Settings tabs (graphics, sensitivity, field of view, volume). Flying and swinging effects: contrails, shock diamonds, wall splats, speed blur. Cars are solid, traffic stops for you, wrecks burn and explode, damaged buildings catch fire.",
+ "web": { "file": "slinger-1.0.5.zip", "sha256": "f8954cf969542804fb6ce65a7af3a1d24509c96ad5010789c51a5a3082be6f76" }
 }
