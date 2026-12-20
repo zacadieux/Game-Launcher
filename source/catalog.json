@@ -47,6 +47,16 @@
       "accent": "#e0b04a",
       "art": "sail",
       "feed": "https://raw.githubusercontent.com/zacadieux/sea-seeker/main/update/latest.json"
+    },
+    {
+      "id": "the-collapse",
+      "title": "The Collapse",
+      "tagline": "Last one standing on a falling tower",
+      "description": "Launch boulders, crates and ram cars off a ramp into a block tower while everyone on top fights to keep their footing. Play against bots or split screen with a friend.",
+      "genre": "Party",
+      "accent": "#ff4d6d",
+      "art": "collapse",
+      "feed": "https://raw.githubusercontent.com/zacadieux/the-collapse/main/update/latest.json"
     }
   ]
 }
