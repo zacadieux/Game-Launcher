@@ -1,6 +1,0 @@
-{
- "build": 11200,
- "version": "1.12.0",
- "notes": "A 3D sailing adventure: weather, ship upgrades, crew, pirate battles and island treasure",
- "web": { "file": "sea-seeker-1.12.0.zip", "sha256": "1849d4eaf39ba3d8066f959be2b246886086bcf35e7ba03b42933ed6c5ce0d04" }
-}
