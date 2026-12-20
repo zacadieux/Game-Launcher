@@ -46,7 +46,7 @@
       "genre": "Adventure",
       "accent": "#e0b04a",
       "art": "sail",
-      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/sea-seeker/latest.json"
+      "feed": "https://raw.githubusercontent.com/zacadieux/sea-seeker/main/update/latest.json"
     }
   ]
 }
