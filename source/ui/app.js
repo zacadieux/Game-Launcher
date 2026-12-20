@@ -24,6 +24,7 @@
   let lastInfo = '';
   let lastShelf = '';
   let lastBanners = '';
+<<<<<<< HEAD
   let lost = '';
   function setLost(kind) {
     if (lost === kind) return;
@@ -35,6 +36,8 @@
   const lostBanner = () => lost === 'stale'
     ? `<div class="notice off"><span>This window is from an older launcher session, so it can't install or play games. Close it and open Cadieux Creations from your app menu.</span></div>`
     : lost ? `<div class="notice off"><span>Lost connection to the launcher. Reconnecting… If this doesn't clear, open Cadieux Creations from your app menu.</span></div>` : '';
+=======
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 
   // ---------- helpers ----------
 
@@ -43,6 +46,7 @@
     if (body instanceof FormData) opts.body = body;
     else if (body) { opts.body = JSON.stringify(body); opts.headers['Content-Type'] = 'application/json'; }
     const qs = action === 'state' ? '?since=' + Math.max(eventSeq, 0) : '';
+<<<<<<< HEAD
     let r;
     try {
       r = await fetch('/api/' + action + (id ? '/' + id : '') + qs, opts);
@@ -57,6 +61,11 @@
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'Something went wrong');
     if (lost) { lost = ''; location.reload(); }
+=======
+    const r = await fetch('/api/' + action + (id ? '/' + id : '') + qs, opts);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Something went wrong');
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
     return data;
   }
 
@@ -198,6 +207,7 @@
       ${a.err ? `<p class="warn">${esc(a.err)}</p>` : ''}
       ${unavailable}${crash}
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+<<<<<<< HEAD
       ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}
       ${g.installed ? `<div class="links">
         ${!(g.local && (g.installedKind || g.kind) === 'native') ? '<button class="link" data-act="folder">Open game folder</button>' : ''}
@@ -219,6 +229,9 @@
       d.showModal();
       okBtn.focus();
     });
+=======
+      ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}`;
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
   }
 
   function changesHTML(g) {
@@ -355,7 +368,11 @@
   }
 
   function renderBanners() {
+<<<<<<< HEAD
     let html = lostBanner();
+=======
+    let html = '';
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
     if (state.offline) html += `<div class="notice off"><span>You're offline. Installed games still play; updates will be checked when you're back online.</span></div>`;
     const u = state.launcherUpdate;
     if (u) {
@@ -407,6 +424,7 @@
     try {
       switch (action) {
         case 'uninstall': {
+<<<<<<< HEAD
           const size = g.sizeBytes ? ` This frees ${fmtBytes(g.sizeBytes)}.` : '';
           const ok = g.local
             ? await askConfirm(`Remove ${g.title}?`, (g.kind === 'native' ? 'It comes off the launcher; the program itself stays where it is on your computer.' : 'Its copy in the launcher is deleted.') + size, 'Remove', true)
@@ -419,6 +437,16 @@
         }
         case 'repair':
           if (!(await askConfirm(`Repair ${g.title}?`, "It's downloaded again and its files are replaced. Saves aren't touched.", 'Repair'))) return;
+=======
+          const what = g.local ? `Remove ${g.title} from the launcher?` : `Uninstall ${g.title}? Your saves stay on this computer.`;
+          if (!confirm(what)) return;
+          await api('uninstall', id);
+          toast(g.local ? 'Removed' : `Uninstalled ${g.title}`);
+          break;
+        }
+        case 'repair':
+          if (!confirm(`Download ${g.title} again and replace its files? Saves aren't touched.`)) return;
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
           await api('repair', id);
           tab = 'overview';
           break;
@@ -666,7 +694,10 @@
     $('#setNotify').checked = !!s.notify;
     $('#setLoginRow').hidden = !state?.canStartOnLogin;
     $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
+<<<<<<< HEAD
     renderInstalledList();
+=======
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
     $('#aboutText').textContent = state ? `Cadieux Creations ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
     $('#settingsDlg').showModal();
   };
@@ -679,6 +710,7 @@
     catch (err) { toast(err.message); if (e?.target) e.target.checked = !e.target.checked; }
   }
   ['#setAuto', '#setKeep', '#setLogin', '#setNotify'].forEach((id) => $(id).addEventListener('change', saveSettings));
+<<<<<<< HEAD
   function renderInstalledList() {
     const list = (state?.games || []).filter((g) => g.installed).sort((a, b) => b.sizeBytes - a.sizeBytes);
     $('#installedList').innerHTML = list.length
@@ -696,6 +728,8 @@
     renderInstalledList();
   });
 
+=======
+>>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
   $('#openGames').onclick = () => api('folder').catch((err) => toast(err.message));
 
   poll();
