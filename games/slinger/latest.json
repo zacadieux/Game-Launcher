@@ -1,6 +1,6 @@
 {
- "build": 10004,
- "version": "1.0.4",
- "notes": "New hero design (navy suit, copper armour, new helmet). Better swinging: smarter anchors, a line that catches and twangs, perfect-release boosts. More realistic destruction: towers break into sections, facade panels fall off, cars get crushed, rubble smoulders.",
- "web": { "file": "slinger-1.0.4.zip", "sha256": "fd6d3fa3b841e6d552eed3910038cea96d1b9bc14da595911f7065095504de89" }
+ "build": 10003,
+ "version": "1.0.3",
+ "notes": "Better streets and shores: lane arrows, bus lanes, planted medians and less repetitive asphalt; sea walls, a waterfront promenade with railings, benches and lamps, boulders and piers. Less glare and flicker on glass, water and cars.",
+ "web": { "file": "slinger-1.0.3.zip", "sha256": "0459295e8f2fb56a9f5f5e7a6cd549aee69a77e54a9850f0e11d1d8fe1c59f24" }
 }

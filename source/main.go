@@ -25,19 +25,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-<<<<<<< HEAD
 	"strings"
-=======
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 	"sync"
 	"time"
 )
 
-<<<<<<< HEAD
 const Version = "1.3.0"
-=======
-const Version = "1.2.0"
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -355,7 +348,6 @@ func dirSize(p string) int64 {
 
 // ---------- main ----------
 
-<<<<<<< HEAD
 // persistentToken keeps the same key across restarts, so a launcher window
 // that's already open keeps working after the launcher updates and restarts.
 func persistentToken(dd string) string {
@@ -368,8 +360,6 @@ func persistentToken(dd string) string {
 	return t
 }
 
-=======
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 func randomToken() string {
 	b := make([]byte, 18)
 	_, _ = rand.Read(b)
@@ -422,11 +412,7 @@ func main() {
 		running:    map[string]*exec.Cmd{},
 		startedAt:  map[string]time.Time{},
 		stopped:    map[string]bool{},
-<<<<<<< HEAD
 		token:      persistentToken(dd),
-=======
-		token:      randomToken(),
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 		background: *background,
 		lastPing:   time.Now().Add(60 * time.Second), // grace while the window opens
 		client:     &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}},

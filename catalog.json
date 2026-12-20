@@ -46,7 +46,6 @@
       "genre": "Adventure",
       "accent": "#e0b04a",
       "art": "sail",
-<<<<<<< HEAD
       "feed": "https://raw.githubusercontent.com/zacadieux/sea-seeker/main/update/latest.json"
     },
     {
@@ -58,9 +57,6 @@
       "accent": "#e8833a",
       "art": "collapse",
       "feed": "https://raw.githubusercontent.com/zacadieux/the-collapse/main/update/latest.json"
-=======
-      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/sea-seeker/latest.json"
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
     }
   ]
 }

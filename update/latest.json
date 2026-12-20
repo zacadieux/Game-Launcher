@@ -1,13 +1,6 @@
 {
-<<<<<<< HEAD
  "version": "1.3.0",
  "notes": "Uninstall games from their page or from Settings, which now lists installed games and their sizes",
  "linux": { "file": "cadieux-games_1.3.0_amd64.deb", "sha256": "add6da05432395fd94bde145fd347eb5803ef45ba22e6c4e5afac4fd8d8465ab" },
  "windows": { "file": "CadieuxGames-1.3.0-windows.zip", "sha256": "63fc21060f5b3e4954745a3f751f054bf8c1d85733af4de5220ab0640340bd45" }
-=======
- "version": "1.2.0",
- "notes": "The launcher is now called Cadieux Creations",
- "linux": { "file": "cadieux-games_1.2.0_amd64.deb", "sha256": "a6820e45effa595f81a7efe55f3a8f91c7c7ac6c6b00f1fea7b12cc888ea1491" },
- "windows": { "file": "CadieuxGames-1.2.0-windows.zip", "sha256": "c34cb949958376d770eafb5e3189eb73711ebc03359351b62028a0ada7a8de7d" }
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
 }

@@ -287,7 +287,6 @@ dialog .primary { min-width: 0; font-size: 17px; padding: 11px 20px; --accent: v
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
-<<<<<<< HEAD
 
 .links { display: flex; gap: 18px; margin-top: 22px; }
 .link:disabled { opacity: .45; cursor: default; text-decoration: none; }
@@ -298,5 +297,3 @@ dialog h3.sub { margin: 6px 0 -4px; font: 600 15px/1.3 var(--display); color: va
 .small-btn { padding: 4px 10px; font-size: 13px; }
 .small-btn:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
 .danger-btn { background: var(--danger) !important; color: #1a0f0c !important; }
-=======
->>>>>>> df3b44b (Rename the launcher to Cadieux Creations (1.2.0))
