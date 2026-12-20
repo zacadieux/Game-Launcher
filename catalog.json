@@ -47,6 +47,16 @@
       "accent": "#e0b04a",
       "art": "sail",
       "feed": "https://raw.githubusercontent.com/zacadieux/sea-seeker/main/update/latest.json"
+    },
+    {
+      "id": "the-collapse",
+      "title": "The Collapse",
+      "tagline": "Knock the tower down. Be the last one standing.",
+      "description": "A party game: launch boulders, crate stacks and ram cars off a ramp into a block tower while everyone on top tries to keep their footing. Nine towers, bots or two players on one screen.",
+      "genre": "Party",
+      "accent": "#e8833a",
+      "art": "collapse",
+      "feed": "https://raw.githubusercontent.com/zacadieux/the-collapse/main/update/latest.json"
     }
   ]
 }
