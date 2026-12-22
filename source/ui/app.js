@@ -97,6 +97,8 @@
   }
   const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
+  // drawn cover, with the game's own cover picture on top when it has one
+  const coverHTML = (g) => window.gameArt(g) + (g.cover ? `<img class="cover-img" src="/cover/${encodeURIComponent(g.id)}" alt="" onerror="this.remove()">` : '');
   const kindName = (g) => (g.installedKind || g.kind) === 'web' ? 'Browser game' : state.platform + ' app';
   const current = () => {
     if (!state) return null;
@@ -153,7 +155,10 @@
       return { main: { label, act: null, cls: 'primary busy', pct }, side, line: jobLine(j, g) };
     }
     if (j && j.phase === 'Failed') return { main: { label: 'Try again', act: 'install', cls: 'primary' }, side: [], err: j.error };
-    if (g.running) return { main: { label: 'Stop game', act: 'stop', cls: 'stop' }, side: [], line: 'Playing now' };
+    if (g.running && (g.installedKind || g.kind) === 'web') {
+      return { main: { label: 'Play', act: 'play', cls: 'primary play' }, side: [], line: g.updateAvailable ? `Playing now. Version ${g.latestVersion} installs when you close the game.` : 'Playing now' };
+    }
+    if (g.running) return { main: { label: 'Stop game', act: 'stop', cls: 'stop' }, side: [], line: g.updateAvailable ? `Playing now. Version ${g.latestVersion} installs when you close the game.` : 'Playing now' };
     if (g.installed && g.updateAvailable) return { main: { label: `Update to ${g.latestVersion}`, act: 'install', cls: 'primary' }, side: [['Play this version', 'play']] };
     if (g.installed) return { main: { label: 'Play', act: 'play', cls: 'primary play' }, side: [] };
     if (g.available) return { main: { label: 'Install', act: 'install', cls: 'primary' }, side: [] };
@@ -272,7 +277,7 @@
       lastInfo = '';
       $('#feature').style.setProperty('--accent', g.accent || '#d4a63a');
       $('#feature').innerHTML = `
-        <div class="art">${window.gameArt(g)}<h1 class="title">${esc(g.title)}</h1></div>
+        <div class="art">${coverHTML(g)}<h1 class="title">${esc(g.title)}</h1></div>
         <div class="info">
           <div class="info-head">
             <p class="genre">${esc(g.genre || '')}</p>
@@ -324,7 +329,7 @@
       const pct = j && j.phase !== 'Failed' ? (j.phase === 'Installing' ? 100 : j.total > 0 ? (j.done / j.total) * 100 : 0) : null;
       return `
       <button class="box ${g.id === selected ? 'sel' : ''} ${g.installed ? 'have' : ''}" role="option" aria-selected="${g.id === selected}" data-id="${esc(g.id)}" style="--accent:${esc(g.accent || '#d4a63a')}">
-        <span class="cover">${window.gameArt(g)}${pct != null ? `<span class="bar-p"><span style="width:${pct.toFixed(1)}%"></span></span>` : ''}</span>
+        <span class="cover">${coverHTML(g)}${pct != null ? `<span class="bar-p"><span style="width:${pct.toFixed(1)}%"></span></span>` : ''}</span>
         <span class="name">${g.favorite ? '<span class="pin" title="Pinned">★</span>' : ''}${esc(g.title)}</span>
         ${badge(g)}
       </button>`;

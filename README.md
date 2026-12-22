@@ -51,6 +51,8 @@ Use a `.zip` of the folder if the game has more than one file. Saves made in the
 
 Add an entry to `catalog.json` with an `id`, `title`, `tagline`, `description`, `genre`, `accent` colour and a `feed` URL. Every launcher picks it up the next time it checks for updates. For native games, `exec` can name the program inside the download (`{"linux": "usr/games/mygame", "windows": "MyGame/MyGame.exe"}`); otherwise the launcher finds it.
 
+A game can also set `"cover"` to an https link to a picture (for example a `cover.png` in its own repo). The launcher shows it on the shelf and the game page, and keeps a copy so it still shows offline.
+
 ## Build the launcher
 
 ```sh

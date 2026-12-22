@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.3.0"
+const Version = "1.4.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -180,6 +180,8 @@ type App struct {
 	running    map[string]*exec.Cmd
 	startedAt  map[string]time.Time
 	stopped    map[string]bool
+	web        map[string]*webSession
+	refreshing bool
 	launcher   *Feed
 	lastPing   time.Time
 	refreshed  time.Time
@@ -412,6 +414,7 @@ func main() {
 		running:    map[string]*exec.Cmd{},
 		startedAt:  map[string]time.Time{},
 		stopped:    map[string]bool{},
+		web:        map[string]*webSession{},
 		token:      persistentToken(dd),
 		background: *background,
 		lastPing:   time.Now().Add(60 * time.Second), // grace while the window opens
@@ -448,6 +451,9 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/", a.api)
 	mux.HandleFunc("/play/", a.servePlay)
+	mux.HandleFunc("/__session.js", a.serveSessionJS)
+	mux.HandleFunc("/__session/", a.handleBeat)
+	mux.HandleFunc("/cover/", a.serveCover)
 	mux.Handle("/", http.FileServer(http.FS(ui)))
 
 	go a.worker()
@@ -466,7 +472,8 @@ func main() {
 	go func() {
 		for range time.NewTicker(5 * time.Second).C {
 			a.mu.Lock()
-			idle := time.Since(a.lastPing) > 40*time.Second && len(a.running) == 0 &&
+			a.sweepWebLocked()
+			idle := time.Since(a.lastPing) > 40*time.Second && len(a.running) == 0 && len(a.web) == 0 &&
 				!a.background && !a.store.Settings.KeepRunning
 			for _, j := range a.jobs {
 				if j.Phase == "Queued" || j.Phase == "Downloading" || j.Phase == "Installing" {

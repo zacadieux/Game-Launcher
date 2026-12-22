@@ -137,6 +137,7 @@ func (a *App) play(id string) error {
 			g.LastCrash = nil
 		}
 		a.saveLocked()
+		a.updateAfterCloseLocked(id)
 	}()
 	return nil
 }

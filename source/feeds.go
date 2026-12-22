@@ -57,6 +57,18 @@ func (a *App) getJSON(ctx context.Context, u string, v any) error {
 }
 
 func (a *App) refresh() {
+	a.mu.Lock()
+	if a.refreshing {
+		a.mu.Unlock()
+		return
+	}
+	a.refreshing = true
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.refreshing = false
+		a.mu.Unlock()
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 
@@ -135,7 +147,7 @@ func (a *App) refresh() {
 	}
 	var toUpdate []string
 	for id, g := range a.store.Games {
-		if g.Installed != nil && a.wantsAutoUpdateLocked(id) && a.updateAvailableLocked(id) && a.running[id] == nil && a.jobs[id] == nil {
+		if g.Installed != nil && a.wantsAutoUpdateLocked(id) && a.updateAvailableLocked(id) && !a.busyLocked(id) && a.jobs[id] == nil {
 			toUpdate = append(toUpdate, id)
 		}
 	}

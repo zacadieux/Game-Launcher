@@ -41,7 +41,7 @@ func (a *App) enqueue(id string, _ bool) {
 		a.mu.Unlock()
 		return
 	}
-	if a.running[id] != nil {
+	if a.busyLocked(id) {
 		a.mu.Unlock()
 		return
 	}
@@ -251,7 +251,7 @@ func (a *App) installGame(ctx context.Context, id string) error {
 	size := dirSize(stage)
 
 	a.mu.Lock()
-	if a.running[id] != nil {
+	if a.busyLocked(id) {
 		a.mu.Unlock()
 		_ = os.RemoveAll(stage)
 		return errors.New("close the game first, then update")
@@ -674,7 +674,7 @@ func findEntry(root, want string) (string, error) {
 func (a *App) uninstall(id string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.running[id] != nil {
+	if a.busyLocked(id) {
 		return errors.New("close the game first")
 	}
 	if j := a.jobs[id]; j != nil && (j.Phase == "Downloading" || j.Phase == "Installing") {

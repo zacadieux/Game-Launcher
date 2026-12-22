@@ -107,6 +107,72 @@
     `, `<linearGradient id="sea${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1aa3a8"/><stop offset=".45" stop-color="#0b5068"/><stop offset="1" stop-color="#041a26"/></linearGradient>`);
   }
 
+  function sail(accent, uid) {
+    const r = rng(31);
+    let waves = '', stars = '';
+    for (let i = 0; i < 30; i++) stars += `<circle cx="${(r() * W) | 0}" cy="${(r() * 150) | 0}" r="${(r() * 1.3 + .3).toFixed(1)}" fill="#fff4dc" opacity="${(r() * .5 + .2).toFixed(2)}"/>`;
+    for (let y = 330; y < H; y += 18) {
+      let d = `M0 ${y}`;
+      for (let x = 0; x <= W; x += 60) d += ` Q ${x + 30} ${y - 6 - r() * 6} ${x + 60} ${y}`;
+      waves += `<path d="${d}" stroke="#ffd9a0" stroke-opacity="${(0.05 + (y - 330) / 2200).toFixed(3)}" stroke-width="2" fill="none"/>`;
+    }
+    return wrap(`
+      <rect width="${W}" height="${H}" fill="url(#ss${uid})"/>
+      ${stars}
+      <circle cx="700" cy="300" r="70" fill="#ffcf6e" opacity=".9"/>
+      <rect x="0" y="300" width="${W}" height="${H - 300}" fill="url(#sea2${uid})"/>
+      <path d="M560 300 L840 300 L760 540 L640 540 Z" fill="#ffcf6e" opacity=".12"/>
+      ${waves}
+      <path d="M60 318 q60 -50 150 -12 q50 -20 90 12 Z" fill="#1b2a36"/>
+      <path d="M150 300 q-4 -60 8 -96" stroke="#1b2a36" stroke-width="7" fill="none"/>
+      <path d="M158 206 q-40 -2 -62 22 M158 206 q30 -18 66 -4 M158 206 q-6 -30 -34 -44 M158 206 q24 -28 52 -30" stroke="#1b2a36" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <g transform="translate(400 404)">
+        <path d="M-120 0 L130 0 L100 38 L-96 38 Z" fill="#2a1d16"/>
+        <path d="M-130 -6 L140 -6 L130 2 L-120 2 Z" fill="#4a3324"/>
+        <rect x="-6" y="-250" width="7" height="246" fill="#2a1d16"/>
+        <rect x="-90" y="-180" width="5" height="176" fill="#2a1d16"/>
+        <path d="M2 -240 Q 80 -180 2 -110 Z M2 -100 Q 96 -50 2 -14 Z" fill="#f3e6c8"/>
+        <path d="M-86 -170 Q -24 -120 -86 -64 Z M-86 -56 Q -16 -30 -86 -10 Z" fill="#e9d8b4"/>
+        <path d="M-3 -250 l40 8 l-40 8 Z" fill="${accent}"/>
+        <path d="M-130 -6 L-190 -40" stroke="#2a1d16" stroke-width="5"/>
+      </g>
+      <path d="M260 446 q140 10 300 0" stroke="#ffe9c4" stroke-opacity=".35" stroke-width="3" fill="none"/>
+    `, `<linearGradient id="ss${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2246"/><stop offset=".6" stop-color="#8c4a5a"/><stop offset="1" stop-color="#f08a4b"/></linearGradient>
+        <linearGradient id="sea2${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f63"/><stop offset="1" stop-color="#0b1426"/></linearGradient>`);
+  }
+
+  function collapse(accent, uid) {
+    const r = rng(47);
+    const cols = ['#d9b47a', '#c99a5e', '#e3c38f', '#8f9aa6', '#b98a52'];
+    let blocks = '';
+    // a leaning tower of blocks, the top rows sliding off
+    for (let row = 0; row < 9; row++) {
+      const y = 470 - row * 38, lean = row * row * 0.9, n = row < 6 ? 4 : 3;
+      for (let c = 0; c < n; c++) {
+        const x = 560 + c * 52 - n * 26 + lean + (row > 5 ? (r() - .3) * 30 : 0);
+        const rot = row > 5 ? (r() * 40 - 10).toFixed(0) : (lean * 0.15).toFixed(1);
+        blocks += `<rect x="${x.toFixed(0)}" y="${y}" width="50" height="36" rx="2" fill="${cols[(row * 3 + c) % cols.length]}" stroke="#00000033" transform="rotate(${rot} ${(x + 25).toFixed(0)} ${y + 18})"/>`;
+      }
+    }
+    let falling = '';
+    for (let i = 0; i < 7; i++) {
+      const x = 640 + r() * 220, y = 60 + r() * 160, s = 22 + r() * 22;
+      falling += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${s.toFixed(0)}" height="${(s * .72).toFixed(0)}" fill="${cols[i % cols.length]}" transform="rotate(${(r() * 90).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})" stroke="#00000033"/>`;
+    }
+    let dust = '';
+    for (let i = 0; i < 16; i++) dust += `<circle cx="${(420 + r() * 380).toFixed(0)}" cy="${(470 + r() * 50).toFixed(0)}" r="${(20 + r() * 40).toFixed(0)}" fill="#e8d6b8" opacity="${(.15 + r() * .2).toFixed(2)}"/>`;
+    return wrap(`
+      <rect width="${W}" height="${H}" fill="url(#cs${uid})"/>
+      <path d="M0 300 L160 300 L330 420 L330 440 L0 440 Z" fill="#5a3b2a"/>
+      <path d="M0 300 L160 300 L330 420" stroke="${accent}" stroke-width="6" fill="none"/>
+      <circle cx="420" cy="300" r="34" fill="#6d6a66"/><circle cx="410" cy="290" r="10" fill="#8a8681"/>
+      <path d="M330 400 Q 370 330 400 310" stroke="#fff" stroke-opacity=".35" stroke-width="4" stroke-dasharray="8 10" fill="none"/>
+      <rect x="0" y="500" width="${W}" height="40" fill="#3d2a20"/>
+      ${blocks}${falling}${dust}
+      <g transform="translate(700 70)"><circle r="7" fill="#20232b"/><path d="M-6 8 h12 l2 22 h-16z" fill="${accent}"/><path d="M-5 28 l-10 18 M5 28 l12 14 M-7 12 l-16 -10 M7 12 l18 -12" stroke="#20232b" stroke-width="5" stroke-linecap="round"/></g>
+    `, `<linearGradient id="cs${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a6ea5"/><stop offset=".7" stop-color="#9cc3e0"/><stop offset="1" stop-color="#f3d9b0"/></linearGradient>`);
+  }
+
   function generic(accent, uid, title) {
     const r = rng(hash(title || 'game'));
     let shapes = '';
@@ -130,6 +196,8 @@
       case 'dig': return dig(accent, uid);
       case 'swing': return swing(accent, uid);
       case 'dive': return dive(accent, uid);
+      case 'sail': return sail(accent, uid);
+      case 'collapse': return collapse(accent, uid);
       default: return generic(accent, uid, game.title);
     }
   };

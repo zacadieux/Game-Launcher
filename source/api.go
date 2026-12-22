@@ -58,7 +58,7 @@ func (a *App) fillPlayer(v *GameView, id string) {
 			v.Installed, v.Version, v.InstalledKind, v.InstalledAt = true, g.Installed.Version, g.Installed.Kind, g.Installed.InstalledAt
 		}
 	}
-	v.Running = a.running[id] != nil
+	v.Running = a.busyLocked(id)
 	if s, ok := a.startedAt[id]; ok {
 		v.PlaytimeSec += int64(time.Since(s).Seconds())
 	}
@@ -181,6 +181,13 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	ok := func() { writeJSON(w, map[string]bool{"ok": true}) }
 	switch action {
 	case "state":
+		// a window opening after a long gap gets fresh update info
+		a.mu.Lock()
+		stale := time.Since(a.refreshed) > 20*time.Minute && !a.refreshing
+		a.mu.Unlock()
+		if stale {
+			go a.refresh()
+		}
 		since, _ := strconv.Atoi(r.URL.Query().Get("since"))
 		writeJSON(w, a.stateJSON(since))
 	case "refresh":
@@ -451,6 +458,11 @@ func (a *App) servePlay(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	if low := strings.ToLower(p); strings.HasSuffix(low, ".html") || strings.HasSuffix(low, ".htm") {
+		if serveGameHTML(w, r, p, id) {
+			return
+		}
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, p)
