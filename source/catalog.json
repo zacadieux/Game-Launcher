@@ -57,6 +57,28 @@
       "accent": "#e8833a",
       "art": "collapse",
       "feed": "https://raw.githubusercontent.com/zacadieux/the-collapse/main/update/latest.json"
+    },
+    {
+      "id": "cadieux",
+      "title": "CADieux",
+      "tagline": "Design homes in 2D and 3D",
+      "description": "Plan houses in 2D and walk them in 3D: framing, roofs, stairs, decks, cabinets and furniture, with a material list and blueprint export.",
+      "genre": "Design",
+      "accent": "#f0b429",
+      "art": "blueprint",
+      "kind": "app",
+      "detect": {
+        "linux": [
+          "/opt/cadieux/cadieux",
+          "/usr/bin/cadieux"
+        ],
+        "windows": [
+          "%LOCALAPPDATA%\\Programs\\CADieux\\CADieux.exe",
+          "%LOCALAPPDATA%\\Programs\\cadieux\\CADieux.exe",
+          "%ProgramFiles%\\CADieux\\CADieux.exe"
+        ]
+      },
+      "url": "https://cadieux.cadicarp.com/"
     }
   ]
 }

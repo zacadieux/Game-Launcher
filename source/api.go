@@ -47,6 +47,8 @@ type GameView struct {
 	History         []Change `json:"history,omitempty"`
 	LastCrash       *Crash   `json:"lastCrash,omitempty"`
 	FeedError       string   `json:"feedError,omitempty"`
+	AppPath         string   `json:"appPath,omitempty"`
+	URL             string   `json:"url,omitempty"`
 }
 
 func (a *App) fillPlayer(v *GameView, id string) {
@@ -81,6 +83,16 @@ func (a *App) stateJSON(since int) map[string]any {
 	for _, cg := range a.catalog.Games {
 		v := GameView{ID: cg.ID, Title: cg.Title, Tagline: cg.Tagline, Description: cg.Description,
 			Genre: cg.Genre, Accent: cg.Accent, Art: cg.Art, Cover: cg.Cover}
+		if cg.Kind == "app" {
+			path := detectApp(cg)
+			v.Kind, v.AppPath, v.URL = "app", path, cg.URL
+			v.Available = path != "" || strings.HasPrefix(cg.URL, "https://")
+			a.fillPlayer(&v, cg.ID)
+			v.Installed = path != ""
+			v.InstalledKind = map[bool]string{true: "native", false: ""}[path != ""]
+			views = append(views, v)
+			continue
+		}
 		f := a.feeds[cg.ID]
 		if ff, kind := pickFile(f); ff != nil {
 			v.Available, v.Kind, v.LatestVersion, v.Notes = true, kind, f.Version, f.Notes

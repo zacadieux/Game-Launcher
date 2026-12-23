@@ -154,6 +154,12 @@
       if (j.phase !== 'Installing') side.push(['Cancel', 'cancel']);
       return { main: { label, act: null, cls: 'primary busy', pct }, side, line: jobLine(j, g) };
     }
+    if (g.kind === 'app') {
+      if (g.running) return { main: { label: 'Stop', act: 'stop', cls: 'stop' }, side: [], line: 'Open now' };
+      if (g.installed) return { main: { label: 'Open', act: 'play', cls: 'primary play' }, side: g.url ? [['Open online', 'openweb']] : [], line: 'Installed on this computer. It updates itself.' };
+      if (g.url) return { main: { label: 'Open online', act: 'play', cls: 'primary play' }, side: [], line: "Not installed on this computer, so this opens the online version." };
+      return { main: { label: 'Not installed', act: null, cls: 'primary off' }, side: [] };
+    }
     if (j && j.phase === 'Failed') return { main: { label: 'Try again', act: 'install', cls: 'primary' }, side: [], err: j.error };
     if (g.running && (g.installedKind || g.kind) === 'web') {
       return { main: { label: 'Play', act: 'play', cls: 'primary play' }, side: [], line: g.updateAvailable ? `Playing now. Version ${g.latestVersion} installs when you close the game.` : 'Playing now' };
@@ -172,7 +178,8 @@
     const facts = [];
     if (g.installed && g.version) facts.push(['Installed', 'Version ' + g.version]);
     if (g.latestVersion && (!g.installed || g.updateAvailable)) facts.push(['Latest', 'Version ' + g.latestVersion]);
-    if (g.available || g.installed) facts.push(['Runs as', kindName(g)]);
+    if (g.kind === 'app') facts.push(['Runs as', g.installed ? state.platform + ' app' : 'Online']);
+    else if (g.available || g.installed) facts.push(['Runs as', kindName(g)]);
     if (g.sizeBytes) facts.push(['Size on disk', fmtBytes(g.sizeBytes)]);
     facts.push(['Played', fmtPlay(g.playtimeSec)]);
     facts.push(['Last played', fmtAgo(g.lastPlayed)]);
@@ -204,7 +211,7 @@
       ${unavailable}${crash}
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       ${g.notes ? `<div class="notes"><h3>${g.updateAvailable ? "What's new in " + esc(g.latestVersion) : 'Latest changes'}</h3><p>${esc(g.notes)}</p></div>` : ''}
-      ${g.installed ? `<div class="links">
+      ${g.installed && g.kind !== 'app' ? `<div class="links">
         ${!(g.local && (g.installedKind || g.kind) === 'native') ? '<button class="link" data-act="folder">Open game folder</button>' : ''}
         <button class="link danger" data-act="uninstall" ${g.running || (g.job && g.job.phase !== 'Failed' && g.job.phase !== 'Paused') ? 'disabled' : ''}>${g.local ? 'Remove from launcher' : 'Uninstall'}</button>
       </div>` : ''}`;
@@ -237,6 +244,19 @@
   }
 
   function optionsHTML(g) {
+    if (g.kind === 'app') {
+      return `<div class="opts">
+        ${g.installed ? `<label class="opt">Launch options
+          <span class="opt-row"><input id="argsInput" value="${esc(g.args)}" placeholder="e.g. --start-fullscreen" autocomplete="off"><button class="ghost" data-act="saveArgs">Save</button></span>
+          <small>Added after the program's name each time it starts.</small></label>` : ''}
+        <label class="check"><input type="checkbox" id="favChk" ${g.favorite ? 'checked' : ''}> <span>Pin to the front of the shelf</span></label>
+        <div class="opt-buttons">
+          ${g.url ? '<button class="ghost" data-act="openweb">Open the online version</button>' : ''}
+          ${g.installed ? '<button class="ghost" data-act="log">Open last log</button>' : ''}
+        </div>
+        <p class="muted small">${esc(g.title)} installs and updates itself, so the launcher doesn't download or uninstall it.${g.installed ? ` Found at ${esc(g.appPath)}.` : ''}</p>
+      </div>`;
+    }
     const native = (g.installedKind || g.kind) === 'native';
     return `
       <div class="opts">
@@ -283,7 +303,7 @@
             <p class="genre">${esc(g.genre || '')}</p>
             <div class="tabs" role="tablist">
               <button role="tab" data-tab="overview">Overview</button>
-              ${g.local ? '' : '<button role="tab" data-tab="changes">Changes</button>'}
+              ${g.local || g.kind === 'app' ? '' : '<button role="tab" data-tab="changes">Changes</button>'}
               <button role="tab" data-tab="options">Options</button>
             </div>
           </div>
@@ -314,6 +334,7 @@
     if (g.lastCrash) return '<span class="chip err">Crashed</span>';
     if (g.updateAvailable) return '<span class="chip upd">Update</span>';
     if (g.installed) return '';
+    if (g.kind === 'app' && g.available) return '<span class="chip">Online</span>';
     if (g.available) return '<span class="chip">Not installed</span>';
     return '<span class="chip dim">Coming soon</span>';
   }
@@ -435,6 +456,9 @@
           await api('game', id, { args: $('#argsInput').value });
           $('#argsInput').blur();
           toast('Launch options saved');
+          break;
+        case 'openweb':
+          await api('open', '', { URL: g.url });
           break;
         case 'launcherUpdate':
           await api('launcher-update');
@@ -685,7 +709,7 @@
   }
   ['#setAuto', '#setKeep', '#setLogin', '#setNotify'].forEach((id) => $(id).addEventListener('change', saveSettings));
   function renderInstalledList() {
-    const list = (state?.games || []).filter((g) => g.installed).sort((a, b) => b.sizeBytes - a.sizeBytes);
+    const list = (state?.games || []).filter((g) => g.installed && g.kind !== 'app').sort((a, b) => b.sizeBytes - a.sizeBytes);
     $('#installedList').innerHTML = list.length
       ? list.map((g) => `<li><span class="il-name">${esc(g.title)}</span><span class="muted">${g.sizeBytes ? fmtBytes(g.sizeBytes) : ''}</span>
           <button type="button" class="ghost small-btn" data-uninstall="${esc(g.id)}" ${g.running ? 'disabled title="Close the game first"' : ''}>${g.local ? 'Remove' : 'Uninstall'}</button></li>`).join('')

@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.5.0"
+const Version = "1.6.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -62,17 +62,20 @@ type Catalog struct {
 }
 
 type CatGame struct {
-	ID          string            `json:"id"`
-	Title       string            `json:"title"`
-	Tagline     string            `json:"tagline"`
-	Description string            `json:"description"`
-	Genre       string            `json:"genre"`
-	Accent      string            `json:"accent"`
-	Art         string            `json:"art"`
-	Cover       string            `json:"cover"`
-	Feed        string            `json:"feed"`
-	Exec        map[string]string `json:"exec"`
-	Entry       string            `json:"entry"`
+	ID          string              `json:"id"`
+	Title       string              `json:"title"`
+	Tagline     string              `json:"tagline"`
+	Description string              `json:"description"`
+	Genre       string              `json:"genre"`
+	Accent      string              `json:"accent"`
+	Art         string              `json:"art"`
+	Cover       string              `json:"cover"`
+	Feed        string              `json:"feed"`
+	Exec        map[string]string   `json:"exec"`
+	Entry       string              `json:"entry"`
+	Kind        string              `json:"kind,omitempty"`   // "app": installed outside the launcher
+	Detect      map[string][]string `json:"detect,omitempty"` // where to find an installed app, per platform
+	URL         string              `json:"url,omitempty"`    // an app's online version
 }
 
 type FeedFile struct {

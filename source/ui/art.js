@@ -173,6 +173,33 @@
     `, `<linearGradient id="cs${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a6ea5"/><stop offset=".7" stop-color="#9cc3e0"/><stop offset="1" stop-color="#f3d9b0"/></linearGradient>`);
   }
 
+  function blueprint(accent, uid) {
+    let grid = '';
+    for (let x = 0; x <= W; x += 24) grid += `<path d="M${x} 0V${H}" stroke="#ffffff" stroke-opacity="${x % 120 ? .05 : .11}"/>`;
+    for (let y = 0; y <= H; y += 24) grid += `<path d="M0 ${y}H${W}" stroke="#ffffff" stroke-opacity="${y % 120 ? .05 : .11}"/>`;
+    const L = 'stroke="#e9f3ff" stroke-width="5" fill="none" stroke-linejoin="miter"';
+    const l = 'stroke="#e9f3ff" stroke-width="2" fill="none"';
+    return wrap(`
+      <rect width="${W}" height="${H}" fill="#14467a"/>
+      ${grid}
+      <g transform="translate(90 70)">
+        <path d="M0 0H360V250H0Z M200 0V140 M0 140H120 M200 140H360 M120 140V250" ${L}/>
+        <path d="M150 140 a50 50 0 0 1 50 -50" ${l}/><path d="M150 140V90" ${l}/>
+        <path d="M60 250 a40 40 0 0 1 40 -40" ${l}/>
+        <path d="M250 0h60 M250 -6v12 M310 -6v12" stroke="${accent}" stroke-width="4"/>
+        <path d="M0 290H360 M0 282v16 M360 282v16" ${l}/>
+        <text x="180" y="318" text-anchor="middle" font-family="Bahnschrift, 'Roboto Condensed', sans-serif" font-size="22" fill="#e9f3ff" opacity=".8">36' 0"</text>
+        <path d="M30 30h60v40h-60z M260 170h70v50h-70z" stroke="#e9f3ff" stroke-opacity=".5" stroke-width="2" fill="none"/>
+      </g>
+      <g transform="translate(560 120)">
+        <path d="M0 160L160 30L320 160" stroke="${accent}" stroke-width="6" fill="none"/>
+        <path d="M30 160V330H290V160" ${L}/>
+        <path d="M130 330V250H190V330 M60 200h50v40h-50z M210 200h50v40h-50z" ${l}/>
+        <text x="60" y="140" font-family="Bahnschrift, 'Roboto Condensed', sans-serif" font-size="18" fill="#e9f3ff" opacity=".7">8/12</text>
+      </g>
+    `);
+  }
+
   function generic(accent, uid, title) {
     const r = rng(hash(title || 'game'));
     let shapes = '';
@@ -198,6 +225,7 @@
       case 'dive': return dive(accent, uid);
       case 'sail': return sail(accent, uid);
       case 'collapse': return collapse(accent, uid);
+      case 'blueprint': return blueprint(accent, uid);
       default: return generic(accent, uid, game.title);
     }
   };

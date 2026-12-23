@@ -54,6 +54,8 @@ Add an entry to `catalog.json` with an `id`, `title`, `tagline`, `description`, 
 
 A game can also set `"cover"` to an https link to a picture (for example a `cover.png` in its own repo). The launcher shows it on the shelf and the game page, and keeps a copy so it still shows offline.
 
+For a program that installs and updates itself (like CADieux), use `"kind": "app"` with `"detect"` (where it's installed, per platform: `{"linux": ["/opt/cadieux/cadieux"], "windows": ["%LOCALAPPDATA%\\Programs\\CADieux\\CADieux.exe"]}`) and an optional `"url"` for its online version. The launcher opens the installed copy when it finds one, otherwise the online version, and never downloads or uninstalls it.
+
 ## Build the launcher
 
 ```sh

@@ -1,7 +1,7 @@
 {
- "version": "1.5.0",
- "notes": "Windows installer (per-user, Start menu and desktop shortcuts, uninstaller), program icon and version info, safer file updates on Windows, backup ports when Windows reserves the usual one",
- "linux": { "file": "cadieux-games_1.5.0_amd64.deb", "sha256": "fe2da721b0a792b659f49eebc133715316f275104f467d15daea80f6ed750f38" },
- "windows": { "file": "CadieuxGames-1.5.0-windows.zip", "sha256": "77be9af57c6f96ba054f27545114522a879dfe6dc5a126b78deca9d9ad383d7d" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.5.0.exe", "sha256": "ade28bc239953c24dae1a12fc9ff817bf53d2369140619b9797bd6bc6c614ef0" }
+ "version": "1.6.0",
+ "notes": "Apps that install themselves, starting with CADieux: opens your installed copy, or the online version on a computer without it",
+ "linux": { "file": "cadieux-games_1.6.0_amd64.deb", "sha256": "7197dad6adba3d933e023c7b7da0b13a9ad14c1f8ed0e5b612a40c1dc1bead30" },
+ "windows": { "file": "CadieuxGames-1.6.0-windows.zip", "sha256": "154e9a15d8c38cf2e607064f694a390d1cfddd5372578f9cc503e55a1230d16c" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.6.0.exe", "sha256": "d3b71f5161074a234190550e497ec4f5d2ebdfc31976c85091372d11ca06af56" }
 }

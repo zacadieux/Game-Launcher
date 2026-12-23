@@ -56,7 +56,20 @@ func (a *App) play(id string) error {
 	}
 	g := a.gs(id)
 	var exe, webURL string
-	if lg, i := a.localGame(id); i >= 0 {
+	if cg, ok := a.catGame(id); ok && cg.Kind == "app" {
+		if exe = detectApp(cg); exe == "" {
+			if !strings.HasPrefix(cg.URL, "https://") {
+				a.mu.Unlock()
+				return errors.New("it isn't installed on this computer")
+			}
+			g.LastPlayed = time.Now().Unix()
+			g.Launches++
+			a.saveLocked()
+			a.mu.Unlock()
+			openWindow(a.dataDir, cg.URL, true) // the online version
+			return nil
+		}
+	} else if lg, i := a.localGame(id); i >= 0 {
 		if lg.Kind == "web" {
 			webURL = a.baseURL + "/play/" + id + "/"
 		} else {

@@ -54,6 +54,10 @@ func newRequest(ctx context.Context, u string) (*http.Request, error) {
 // enqueue adds a download. One download runs at a time so each finishes fast.
 func (a *App) enqueue(id string, _ bool) {
 	a.mu.Lock()
+	if cg, ok := a.catGame(id); ok && cg.Kind == "app" {
+		a.mu.Unlock()
+		return // apps update themselves
+	}
 	if j := a.jobs[id]; j != nil && (j.Phase == "Queued" || j.Phase == "Downloading" || j.Phase == "Installing") {
 		a.mu.Unlock()
 		return
@@ -693,6 +697,9 @@ func (a *App) uninstall(id string) error {
 	defer a.mu.Unlock()
 	if a.busyLocked(id) {
 		return errors.New("close the game first")
+	}
+	if cg, ok := a.catGame(id); ok && cg.Kind == "app" {
+		return errors.New(cg.Title + " installs and updates itself; uninstall it the way you installed it")
 	}
 	if j := a.jobs[id]; j != nil && (j.Phase == "Downloading" || j.Phase == "Installing") {
 		return errors.New("wait for the download to finish, or cancel it")
