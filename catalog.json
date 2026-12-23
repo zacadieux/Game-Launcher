@@ -79,7 +79,11 @@
         ]
       },
       "url": "https://cadieux.cadicarp.com/",
-      "type": "program"
+      "type": "program",
+      "windowsApp": {
+        "name": "CADieux",
+        "exe": "CADieux.exe"
+      }
     },
     {
       "id": "vidup",
@@ -94,11 +98,21 @@
       "detect": {
         "linux": [
           "/usr/bin/vidup"
+        ],
+        "windows": [
+          "%LOCALAPPDATA%\\Programs\\VidUp\\VidUp.exe",
+          "%ProgramFiles%\\VidUp\\VidUp.exe",
+          "%ProgramFiles(x86)%\\VidUp\\VidUp.exe",
+          "%LOCALAPPDATA%\\VidUp\\VidUp.exe"
         ]
       },
       "launchArgs": [
         "--gui"
-      ]
+      ],
+      "windowsApp": {
+        "name": "VidUp",
+        "exe": "VidUp.exe"
+      }
     },
     {
       "id": "lanshare",
@@ -113,11 +127,21 @@
       "detect": {
         "linux": [
           "/usr/bin/lanshare"
+        ],
+        "windows": [
+          "%LOCALAPPDATA%\\Programs\\LANShare\\LANShare.exe",
+          "%ProgramFiles%\\LANShare\\LANShare.exe",
+          "%ProgramFiles(x86)%\\LANShare\\LANShare.exe",
+          "%LOCALAPPDATA%\\LANShare\\LANShare.exe"
         ]
       },
       "launchArgs": [
         "open"
-      ]
+      ],
+      "windowsApp": {
+        "name": "LANShare",
+        "exe": "LANShare.exe"
+      }
     }
   ]
 }

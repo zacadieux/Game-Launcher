@@ -105,6 +105,9 @@ func (a *App) stateJSON(since int) map[string]any {
 			for p := range cg.Detect {
 				v.AppPlatforms = append(v.AppPlatforms, p)
 			}
+			if _, ok := cg.Detect["windows"]; !ok && cg.WindowsApp != nil {
+				v.AppPlatforms = append(v.AppPlatforms, "windows")
+			}
 			sort.Strings(v.AppPlatforms)
 			v.Available = path != "" || strings.HasPrefix(cg.URL, "https://")
 			a.fillPlayer(&v, cg.ID)

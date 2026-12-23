@@ -1,7 +1,7 @@
 {
- "version": "1.8.0",
- "notes": "VidUp and LANShare on the Programs shelf: opens your installed copies, which keep updating themselves",
- "linux": { "file": "cadieux-games_1.8.0_amd64.deb", "sha256": "5a859635151b3c87c66da2653f968cb0d260082ca43e2fba2a27791d25886cfd" },
- "windows": { "file": "CadieuxGames-1.8.0-windows.zip", "sha256": "4fd541be74cd2aef089c0a22584bf138f9c8c5101b94c64680bd7ea376b500b0" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.8.0.exe", "sha256": "33f2645a669b85d03ef808d55d2fd7963aa4d64d2d6edd1b68d0f24a72f60e91" }
+ "version": "1.9.0",
+ "notes": "VidUp and LANShare open on Windows too: the launcher finds them in the usual install folders or in Windows' list of installed apps",
+ "linux": { "file": "cadieux-games_1.9.0_amd64.deb", "sha256": "91d090cf997f80f9b17c8ba0064d6b6abf2c953ac8e726b95120190d72759319" },
+ "windows": { "file": "CadieuxGames-1.9.0-windows.zip", "sha256": "d10424319eb96270c96f5a8ee6b754c4ff38935a6ea7699193344b1469028779" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.9.0.exe", "sha256": "efa1242c34cb1eb181248004f6e6f6923f8133bca26b8faf035a38107bbd5d4a" }
 }

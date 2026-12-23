@@ -35,5 +35,8 @@ func detectApp(cg CatGame) string {
 			return p
 		}
 	}
+	if platform == "windows" && cg.WindowsApp != nil {
+		return findWinApp(cg.WindowsApp, installedApps())
+	}
 	return ""
 }
