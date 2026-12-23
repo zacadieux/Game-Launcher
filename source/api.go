@@ -50,6 +50,10 @@ type GameView struct {
 	FeedError       string   `json:"feedError,omitempty"`
 	AppPath         string   `json:"appPath,omitempty"`
 	AppPlatforms    []string `json:"appPlatforms,omitempty"`
+	WSLPath         string   `json:"wslPath,omitempty"`
+	UseWSL          bool     `json:"useWSL"`
+	ViaWSL          bool     `json:"viaWSL"`
+	CanWSL          bool     `json:"canWSL"`
 	Shelf           string   `json:"shelf"`
 	URL             string   `json:"url,omitempty"`
 }
@@ -109,10 +113,16 @@ func (a *App) stateJSON(since int) map[string]any {
 				v.AppPlatforms = append(v.AppPlatforms, "windows")
 			}
 			sort.Strings(v.AppPlatforms)
-			v.Available = path != "" || strings.HasPrefix(cg.URL, "https://")
+			wp := a.wsl.apps[cg.ID]
+			v.WSLPath, v.CanWSL = wp, wslEnabled() && len(cg.Detect["linux"]) > 0
+			if g := a.store.Games[cg.ID]; g != nil {
+				v.UseWSL = g.UseWSL
+			}
+			v.ViaWSL = wp != "" && (path == "" || v.UseWSL)
+			v.Available = path != "" || wp != "" || strings.HasPrefix(cg.URL, "https://")
 			a.fillPlayer(&v, cg.ID)
-			v.Installed = path != ""
-			v.InstalledKind = map[bool]string{true: "native", false: ""}[path != ""]
+			v.Installed = path != "" || wp != ""
+			v.InstalledKind = map[bool]string{true: "native", false: ""}[v.Installed]
 			views = append(views, v)
 			continue
 		}
@@ -172,6 +182,7 @@ func (a *App) stateJSON(since int) map[string]any {
 		"totalSize":       total,
 		"refreshedAt":     a.refreshed.Unix(),
 		"offline":         a.offline,
+		"wsl":             map[string]bool{"enabled": wslEnabled(), "checked": a.wsl.checked, "available": a.wsl.available},
 		"events":          evs,
 		"eventSeq":        a.eventSeq,
 		"canStartOnLogin": platform == "linux" || platform == "windows",
@@ -320,6 +331,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			AutoUpdate *string `json:"autoUpdate"`
 			Favorite   *bool   `json:"favorite"`
 			Shelf      *string `json:"shelf"`
+			UseWSL     *bool   `json:"useWSL"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeErr(w, err)
@@ -338,6 +350,9 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Favorite != nil {
 			g.Favorite = *body.Favorite
+		}
+		if body.UseWSL != nil {
+			g.UseWSL = *body.UseWSL
 		}
 		if body.Shelf != nil && (*body.Shelf == "games" || *body.Shelf == "programs" || *body.Shelf == "") {
 			g.Shelf = *body.Shelf
@@ -359,6 +374,24 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			openPath(body.URL)
 		}
 		ok()
+	case "wsl-install":
+		if err := a.installDebInWSL(id, r); err != nil {
+			writeErr(w, err)
+			return
+		}
+		ok()
+	case "wsl-setup":
+		if err := setupWSL(); err != nil {
+			writeErr(w, err)
+			return
+		}
+		a.mu.Lock()
+		a.emitLocked("info", "", "Follow the WSL setup window. Restart Windows if it asks, open Ubuntu once from the Start menu to finish, then come back here.")
+		a.mu.Unlock()
+		ok()
+	case "wsl-check":
+		a.checkWSL(true)
+		writeJSON(w, a.stateJSON(1<<30))
 	case "ping":
 		ok()
 	case "quit":

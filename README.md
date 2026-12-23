@@ -68,3 +68,5 @@ GOOS=windows go build -ldflags "-H windowsgui -s -w" -o CadieuxGames.exe .
 ```
 
 Release a new launcher by bumping `Version` in `main.go`, building, and updating `update/latest.json`: open launchers offer **Update and restart**. To try a catalog before pushing it, run the launcher with `CADIEUX_GAMES_CATALOG=<url of your test catalog.json>`.
+
+**Ubuntu programs on Windows (WSL).** If an app's Windows version won't install or run, the launcher can use its Ubuntu version through WSL (Windows Subsystem for Linux). In the app's Options tab on Windows, the *Ubuntu version (WSL)* section sets up WSL if needed, installs the app's `.deb` into it, and **Open** then starts it with `wsl.exe -e <path>`. If both versions are installed, a checkbox there picks which one Open uses. It works for any app whose catalog entry lists Linux `detect` paths.

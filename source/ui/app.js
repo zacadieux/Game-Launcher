@@ -148,7 +148,7 @@
 
   function actions(g) {
     const j = g.job;
-    if (j && j.phase !== 'Failed') {
+    if (j && j.phase !== 'Failed' && g.kind !== 'app') {
       const pct = j.phase === 'Installing' ? 100 : j.total > 0 ? Math.floor((j.done / j.total) * 100) : 0;
       const label = { Queued: 'Waiting…', Downloading: `Downloading ${pct}%`, Installing: 'Installing…', Paused: `Paused at ${pct}%` }[j.phase];
       const side = [];
@@ -158,6 +158,13 @@
       return { main: { label, act: null, cls: 'primary busy', pct }, side, line: jobLine(j, g) };
     }
     if (g.kind === 'app') {
+      if (j && j.phase === 'Installing') return { main: { label: 'Installing…', act: null, cls: 'primary busy', pct: 100 }, side: [], line: 'Installing the Ubuntu version in WSL. This can take a few minutes the first time.' };
+      const err = j && j.phase === 'Failed' ? j.error : '';
+      if (g.installed && g.viaWSL && !g.running) return { main: { label: 'Open', act: 'play', cls: 'primary play' }, side: [], line: 'Opens the Ubuntu version through WSL.', err };
+      if (!g.installed && g.canWSL && !g.url) {
+        return { main: { label: 'Not installed', act: null, cls: 'primary off' }, side: [['Use the Ubuntu version', 'wslPanel']],
+          line: "The Windows version isn't installed. You can install it, or run the Ubuntu version through WSL instead.", err };
+      }
       if (g.running) return { main: { label: 'Stop', act: 'stop', cls: 'stop' }, side: [], line: 'Open now' };
       if (g.installed) return { main: { label: 'Open', act: 'play', cls: 'primary play' }, side: g.url ? [['Open online', 'openweb']] : [], line: 'Installed on this computer. It updates itself.' };
       if (g.url) return { main: { label: 'Open online', act: 'play', cls: 'primary play' }, side: [], line: "Not installed on this computer, so this opens the online version." };
@@ -187,7 +194,7 @@
     const facts = [];
     if (g.installed && g.version) facts.push(['Installed', 'Version ' + g.version]);
     if (g.latestVersion && (!g.installed || g.updateAvailable)) facts.push(['Latest', 'Version ' + g.latestVersion]);
-    if (g.kind === 'app') facts.push(['Runs as', g.installed ? state.platform + ' app' : 'Online']);
+    if (g.kind === 'app') facts.push(['Runs as', g.viaWSL ? 'Ubuntu app, through WSL' : g.installed ? state.platform + ' app' : 'Online']);
     else if (g.available || g.installed) facts.push(['Runs as', kindName(g)]);
     if (g.sizeBytes) facts.push(['Size on disk', fmtBytes(g.sizeBytes)]);
     facts.push(g.shelf === 'programs' ? ['Time used', g.playtimeSec ? fmtPlay(g.playtimeSec) : 'Not used yet'] : ['Played', fmtPlay(g.playtimeSec)]);
@@ -269,8 +276,23 @@
           ${g.url ? '<button class="ghost" data-act="openweb">Open the online version</button>' : ''}
           ${g.installed ? '<button class="ghost" data-act="log">Open last log</button>' : ''}
         </div>
-        <p class="muted small">${esc(g.title)} installs and updates itself, so the launcher doesn't download or uninstall it.${g.installed ? ` Found at ${esc(g.appPath)}.` : ''}</p>
+        ${wslHTML(g)}
+        <p class="muted small">${esc(g.title)} installs and updates itself, so the launcher doesn't download or uninstall it.${g.appPath ? ` Found at ${esc(g.appPath)}.` : ''}</p>
       </div>`;
+    }
+    function wslHTML(g) {
+      if (!g.canWSL || !state.wsl) return '';
+      const w = state.wsl;
+      let body;
+      if (!w.checked) body = '<p class="muted small">Looking for WSL…</p>';
+      else if (!w.available) body = `<p class="muted small">WSL (Windows Subsystem for Linux) runs Ubuntu programs on Windows. It isn't set up on this PC yet. Setting it up needs Windows 10 version 21H2 or later, asks for permission, and may need a restart.</p>
+          <div class="opt-buttons"><button class="ghost" data-act="wslSetup">Set up WSL</button><button class="ghost" data-act="wslCheck">Check again</button></div>`;
+      else if (!g.wslPath) body = `<p class="muted small">Choose ${esc(g.title)}'s Ubuntu package (the .deb file) and the launcher installs it in WSL for you.</p>
+          <span class="opt-row"><input type="file" id="wslDeb" accept=".deb"><button class="ghost" data-act="wslInstall">Install in WSL</button></span>
+          <div class="opt-buttons"><button class="link" data-act="wslCheck">Already installed it there? Check again</button></div>`;
+      else body = `<p class="muted small">Found in Ubuntu at ${esc(g.wslPath)}.</p>
+          ${g.appPath ? `<label class="check"><input type="checkbox" id="wslChk" ${g.useWSL ? 'checked' : ''}> <span>Open the Ubuntu version instead of the Windows one<small>Use this if the Windows version won't start or misbehaves.</small></span></label>` : '<p class="muted small">The Windows version isn\'t installed, so Open uses this one.</p>'}`;
+      return `<div class="opt wsl-box"><span>Ubuntu version (WSL)</span>${body}</div>`;
     }
     const native = (g.installedKind || g.kind) === 'native';
     return `
@@ -340,6 +362,7 @@
     if (html !== lastInfo) {
       // don't wipe out something the player is typing
       if (document.activeElement && document.activeElement.id === 'argsInput' && tab === 'options') return;
+      if (tab === 'options' && $('#wslDeb')?.files?.length) return; // keep the chosen file
       const focusedAct = document.activeElement?.dataset?.act;
       $('#pane').innerHTML = html;
       lastInfo = html;
@@ -495,6 +518,28 @@
           $('#argsInput').blur();
           toast('Launch options saved');
           break;
+        case 'wslPanel':
+          tab = 'options'; lastInfo = ''; render();
+          if (state.wsl && !state.wsl.checked) api('wsl-check').then(poll);
+          return;
+        case 'wslCheck':
+          toast('Checking WSL…');
+          state = await api('wsl-check');
+          lastInfo = ''; render();
+          toast(state.games.find((x) => x.id === id)?.wslPath ? `Found ${g.title} in Ubuntu` : (state.wsl.available ? `${g.title} isn't installed in Ubuntu yet` : "WSL isn't set up yet"));
+          return;
+        case 'wslSetup':
+          await api('wsl-setup');
+          break;
+        case 'wslInstall': {
+          const f = $('#wslDeb')?.files?.[0];
+          if (!f) { toast("Choose the program's .deb file first"); return; }
+          const fd = new FormData(); fd.append('file', f);
+          await api('wsl-install', id, fd);
+          tab = 'overview'; lastInfo = '';
+          toast(`Installing ${g.title} in WSL…`);
+          break;
+        }
         case 'openweb':
           await api('open', '', { URL: g.url });
           break;
@@ -561,6 +606,7 @@
         tab = 'options'; lastInfo = ''; render(); // stay where the change was made
       }).catch((err) => toast(err.message));
     }
+    if (e.target.id === 'wslChk') api('game', selected, { useWSL: e.target.checked }).then(() => { toast(e.target.checked ? 'Opens the Ubuntu version from now on' : 'Opens the Windows version from now on'); poll(); }).catch((err) => toast(err.message));
     if (e.target.id === 'favChk') api('game', selected, { favorite: e.target.checked }).then(poll).catch((err) => toast(err.message));
   });
   document.addEventListener('keydown', (e) => {

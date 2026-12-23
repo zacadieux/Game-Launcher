@@ -153,6 +153,7 @@ func (a *App) refresh() {
 	}
 	a.saveLocked()
 	a.mu.Unlock()
+	go a.checkWSL(false)
 	for _, id := range toUpdate {
 		a.enqueue(id, false)
 	}

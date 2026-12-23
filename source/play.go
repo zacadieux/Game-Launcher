@@ -56,8 +56,13 @@ func (a *App) play(id string) error {
 	}
 	g := a.gs(id)
 	var exe, webURL string
+	viaWSL := ""
 	if cg, ok := a.catGame(id); ok && cg.Kind == "app" {
-		if exe = detectApp(cg); exe == "" {
+		exe = detectApp(cg)
+		if p := a.wsl.apps[id]; p != "" && (exe == "" || g.UseWSL) {
+			exe, viaWSL = "", p // the Ubuntu copy, through WSL
+		}
+		if exe == "" && viaWSL == "" {
 			if !strings.HasPrefix(cg.URL, "https://") {
 				a.mu.Unlock()
 				return errors.New("it isn't installed on this computer")
@@ -103,8 +108,10 @@ func (a *App) play(id string) error {
 		openWindow(a.dataDir, webURL, true)
 		return nil
 	}
-	if _, err := os.Stat(exe); err != nil {
-		return errors.New("the game's files are missing; use Repair in Options")
+	if viaWSL == "" {
+		if _, err := os.Stat(exe); err != nil {
+			return errors.New("the game's files are missing; use Repair in Options")
+		}
 	}
 	// Windows shortcuts and links can't be run directly; hand them to Windows
 	if platform == "windows" {
@@ -115,6 +122,10 @@ func (a *App) play(id string) error {
 		}
 	}
 	cmd := exec.Command(exe, args...)
+	if viaWSL != "" {
+		cmd = exec.Command(wslExe(), append([]string{"-e", viaWSL}, args...)...)
+		exe = viaWSL
+	}
 	if platform == "windows" {
 		switch strings.ToLower(filepath.Ext(exe)) {
 		case ".bat", ".cmd":

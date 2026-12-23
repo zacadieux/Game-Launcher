@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.9.0"
+const Version = "1.10.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -134,7 +134,8 @@ type GameState struct {
 	History     []Change   `json:"history,omitempty"`
 	LastCrash   *Crash     `json:"lastCrash,omitempty"`
 	Favorite    bool       `json:"favorite,omitempty"`
-	Shelf       string     `json:"shelf,omitempty"` // player's choice: "games" or "programs"
+	Shelf       string     `json:"shelf,omitempty"`
+	UseWSL      bool       `json:"useWSL,omitempty"` // open the Ubuntu copy through WSL even if a Windows one exists // player's choice: "games" or "programs"
 }
 
 type LocalGame struct {
@@ -189,6 +190,7 @@ type App struct {
 	startedAt  map[string]time.Time
 	stopped    map[string]bool
 	web        map[string]*webSession
+	wsl        wslState
 	refreshing bool
 	launcher   *Feed
 	lastPing   time.Time
