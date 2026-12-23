@@ -73,7 +73,7 @@ func openWindow(dataDir, u string, game bool) {
 		if game {
 			args = append(args, "--start-maximized")
 		} else {
-			args = append(args, "--window-size=1320,860")
+			args = append(args, "--window-size=1440,900")
 		}
 		cmd := exec.Command(b, args...)
 		hideConsole(cmd)

@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.6.0"
+const Version = "1.7.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -73,6 +73,7 @@ type CatGame struct {
 	Feed        string              `json:"feed"`
 	Exec        map[string]string   `json:"exec"`
 	Entry       string              `json:"entry"`
+	Type        string              `json:"type,omitempty"`   // "program" puts it on the Programs shelf; games by default
 	Kind        string              `json:"kind,omitempty"`   // "app": installed outside the launcher
 	Detect      map[string][]string `json:"detect,omitempty"` // where to find an installed app, per platform
 	URL         string              `json:"url,omitempty"`    // an app's online version
@@ -131,6 +132,7 @@ type GameState struct {
 	History     []Change   `json:"history,omitempty"`
 	LastCrash   *Crash     `json:"lastCrash,omitempty"`
 	Favorite    bool       `json:"favorite,omitempty"`
+	Shelf       string     `json:"shelf,omitempty"` // player's choice: "games" or "programs"
 }
 
 type LocalGame struct {
@@ -140,6 +142,7 @@ type LocalGame struct {
 	Path   string `json:"path,omitempty"`
 	Accent string `json:"accent"`
 	Added  int64  `json:"added"`
+	Type   string `json:"type,omitempty"`
 }
 
 type Settings struct {

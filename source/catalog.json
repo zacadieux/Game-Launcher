@@ -78,7 +78,8 @@
           "%ProgramFiles%\\CADieux\\CADieux.exe"
         ]
       },
-      "url": "https://cadieux.cadicarp.com/"
+      "url": "https://cadieux.cadicarp.com/",
+      "type": "program"
     }
   ]
 }

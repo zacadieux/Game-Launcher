@@ -48,7 +48,20 @@ type GameView struct {
 	LastCrash       *Crash   `json:"lastCrash,omitempty"`
 	FeedError       string   `json:"feedError,omitempty"`
 	AppPath         string   `json:"appPath,omitempty"`
+	Shelf           string   `json:"shelf"`
 	URL             string   `json:"url,omitempty"`
+}
+
+// shelfFor says which shelf an entry sits on: the player's choice, else the
+// catalog's (or the add dialog's) type, else Games.
+func (a *App) shelfFor(id, typ string) string {
+	if g := a.store.Games[id]; g != nil && (g.Shelf == "games" || g.Shelf == "programs") {
+		return g.Shelf
+	}
+	if typ == "program" {
+		return "programs"
+	}
+	return "games"
 }
 
 func (a *App) fillPlayer(v *GameView, id string) {
@@ -83,6 +96,7 @@ func (a *App) stateJSON(since int) map[string]any {
 	for _, cg := range a.catalog.Games {
 		v := GameView{ID: cg.ID, Title: cg.Title, Tagline: cg.Tagline, Description: cg.Description,
 			Genre: cg.Genre, Accent: cg.Accent, Art: cg.Art, Cover: cg.Cover}
+		v.Shelf = a.shelfFor(cg.ID, cg.Type)
 		if cg.Kind == "app" {
 			path := detectApp(cg)
 			v.Kind, v.AppPath, v.URL = "app", path, cg.URL
@@ -107,6 +121,10 @@ func (a *App) stateJSON(since int) map[string]any {
 		v := GameView{ID: lg.ID, Title: lg.Title, Accent: lg.Accent, Local: true, Available: true,
 			Installed: true, Kind: lg.Kind, Art: "local", Genre: "Added by you",
 			Tagline: map[string]string{"web": "Browser game on this computer", "native": "Program on this computer"}[lg.Kind]}
+		v.Shelf = a.shelfFor(lg.ID, lg.Type)
+		if v.Shelf == "programs" {
+			v.Genre = "Added by you"
+		}
 		a.fillPlayer(&v, lg.ID)
 		v.Installed, v.InstalledKind = true, lg.Kind
 		if lg.Kind == "native" {
@@ -292,6 +310,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			Args       *string `json:"args"`
 			AutoUpdate *string `json:"autoUpdate"`
 			Favorite   *bool   `json:"favorite"`
+			Shelf      *string `json:"shelf"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeErr(w, err)
@@ -310,6 +329,9 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.Favorite != nil {
 			g.Favorite = *body.Favorite
+		}
+		if body.Shelf != nil && (*body.Shelf == "games" || *body.Shelf == "programs" || *body.Shelf == "") {
+			g.Shelf = *body.Shelf
 		}
 		a.saveLocked()
 		a.mu.Unlock()
@@ -376,6 +398,9 @@ func (a *App) addLocal(r *http.Request) (string, error) {
 	a.mu.Unlock()
 
 	lg := LocalGame{ID: id, Title: title, Accent: accent, Added: time.Now().Unix()}
+	if r.FormValue("type") == "program" {
+		lg.Type = "program"
+	}
 	if lg.Title == "" {
 		lg.Title = slugSrc
 	}

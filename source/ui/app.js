@@ -14,7 +14,9 @@
   };
 
   let state = null;
-  let selected = store.get('selected', '');
+  let shelf = store.get('shelf', 'games') === 'programs' ? 'programs' : 'games';
+  let selected = store.get('selected-' + shelf, store.get('selected', ''));
+  const noun = () => shelf === 'programs' ? 'program' : 'game';
   let tab = 'overview';
   let filter = store.get('filter', 'all');
   let sort = store.get('sort', 'recent');
@@ -103,7 +105,7 @@
   const current = () => {
     if (!state) return null;
     const vis = visibleGames();
-    return vis.find((x) => x.id === selected) || vis[0] || state.games.find((x) => x.id === selected) || state.games[0];
+    return vis.find((x) => x.id === selected) || vis[0] || null;
   };
 
   // ---------- what to show ----------
@@ -112,6 +114,7 @@
     if (!state) return [];
     const q = query.trim().toLowerCase();
     let list = state.games.filter((g) => {
+      if ((g.shelf || 'games') !== shelf) return false;
       if (filter === 'installed' && !g.installed) return false;
       if (filter === 'updates' && !g.updateAvailable && !(g.job && g.job.phase !== 'Failed')) return false;
       if (q && !(g.title + ' ' + (g.genre || '') + ' ' + (g.tagline || '')).toLowerCase().includes(q)) return false;
@@ -249,6 +252,12 @@
         ${g.installed ? `<label class="opt">Launch options
           <span class="opt-row"><input id="argsInput" value="${esc(g.args)}" placeholder="e.g. --start-fullscreen" autocomplete="off"><button class="ghost" data-act="saveArgs">Save</button></span>
           <small>Added after the program's name each time it starts.</small></label>` : ''}
+        <label class="opt">Shelf
+          <select id="shelfSel">
+            <option value="games" ${(g.shelf || 'games') === 'games' ? 'selected' : ''}>Games</option>
+            <option value="programs" ${g.shelf === 'programs' ? 'selected' : ''}>Programs</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="favChk" ${g.favorite ? 'checked' : ''}> <span>Pin to the front of the shelf</span></label>
         <div class="opt-buttons">
           ${g.url ? '<button class="ghost" data-act="openweb">Open the online version</button>' : ''}
@@ -273,6 +282,12 @@
             <option value="off" ${g.autoUpdate === 'off' ? 'selected' : ''}>Never update automatically</option>
           </select>
         </label>`}
+        <label class="opt">Shelf
+          <select id="shelfSel">
+            <option value="games" ${(g.shelf || 'games') === 'games' ? 'selected' : ''}>Games</option>
+            <option value="programs" ${g.shelf === 'programs' ? 'selected' : ''}>Programs</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="favChk" ${g.favorite ? 'checked' : ''}> <span>Pin to the front of the shelf</span></label>
         <div class="opt-buttons">
           ${g.installed && !g.local ? `<button class="ghost" data-act="repair">Repair game files</button>` : ''}
@@ -287,7 +302,11 @@
   function renderFeature() {
     const g = current();
     if (!g) {
-      $('#feature').innerHTML = `<div class="empty"><h1>No games yet</h1><p>Add a game to get started.</p></div>`;
+      const others = state.games.some((g) => (g.shelf || 'games') === shelf);
+      $('#feature').innerHTML = shelf === 'programs' && !others
+        ? `<div class="empty"><h1>No programs yet</h1><p>Programs live here, apart from your games. Add one with Add a program, or move something here from its Options tab.</p></div>`
+        : others ? `<div class="empty"><h1>Nothing matches</h1><p>Try a different search or show All.</p></div>`
+        : `<div class="empty"><h1>No games yet</h1><p>Add a game to get started.</p></div>`;
       artFor = '';
       return;
     }
@@ -356,9 +375,9 @@
       </button>`;
     }).join('');
     if (!list.length) {
-      html = `<p class="shelf-empty">${query ? `No games match “${esc(query)}”.` : filter === 'updates' ? 'Every game is up to date.' : 'No games installed yet. Choose a game and press Install.'}</p>`;
+      html = `<p class="shelf-empty">${query ? `No ${noun()}s match “${esc(query)}”.` : filter === 'updates' ? `Every ${noun()} is up to date.` : filter === 'installed' ? `No ${noun()}s installed yet.` : `No ${noun()}s here yet.`}</p>`;
     }
-    $('#shelf').innerHTML = html + `<button class="box add" id="shelfAdd"><span class="cover plus" aria-hidden="true">+</span><span class="name">Add a game</span></button>`;
+    $('#shelf').innerHTML = html + `<button class="box add" id="shelfAdd"><span class="cover plus" aria-hidden="true">+</span><span class="name">Add a ${noun()}</span></button>`;
   }
 
   // ---------- top bar & banners ----------
@@ -372,12 +391,24 @@
       const total = active.reduce((s, g) => s + (g.job.total > 0 ? g.job.total : 0), 0);
       const pct = total ? Math.floor((done / total) * 100) : 0;
       chip.hidden = false;
-      chip.innerHTML = `<span class="ring" style="--p:${pct}"></span>${active.length === 1 ? esc(active[0].title) : active.length + ' games'} ${pct}%`;
+      chip.innerHTML = `<span class="ring" style="--p:${pct}"></span>${active.length === 1 ? esc(active[0].title) : active.length + ' downloads'} ${pct}%`;
       chip.dataset.id = active[0].id;
     }
     document.querySelectorAll('.seg [data-filter]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.filter === filter));
-    const n = state.games.filter((g) => g.updateAvailable).length;
+    const onShelf = (s) => state.games.filter((g) => (g.shelf || 'games') === s);
+    const n = onShelf(shelf).filter((g) => g.updateAvailable).length;
     $('.seg [data-filter="updates"]').textContent = n ? `Updates (${n})` : 'Updates';
+    for (const s of ['games', 'programs']) {
+      const b = document.querySelector(`.shelves [data-shelf="${s}"]`);
+      const ups = onShelf(s).filter((g) => g.updateAvailable).length;
+      b.setAttribute('aria-selected', s === shelf);
+      b.querySelector('.count').textContent = onShelf(s).length;
+      b.classList.toggle('has-updates', ups > 0 && s !== shelf);
+      b.title = ups ? `${ups} update${ups > 1 ? 's' : ''} ready` : '';
+    }
+    $('#search').placeholder = `Search ${noun()}s`;
+    $('#search').setAttribute('aria-label', `Search ${noun()}s`);
+    $('#addBtn').textContent = `Add a ${noun()}`;
   }
 
   function renderBanners() {
@@ -474,10 +505,23 @@
     } catch (e) { toast(e.message); }
   }
 
+  function setShelf(s) {
+    if (s === shelf) return;
+    shelf = s;
+    store.set('shelf', s);
+    selected = store.get('selected-' + s, '');
+    tab = 'overview';
+    query = ''; $('#search').value = '';
+    lastShelf = ''; artFor = '';
+    render();
+  }
+
   function select(id, focus) {
+    const g = state?.games.find((x) => x.id === id);
+    if (g && (g.shelf || 'games') !== shelf) setShelf(g.shelf || 'games');
     if (id !== selected) tab = 'overview';
     selected = id;
-    store.set('selected', id);
+    store.set('selected-' + shelf, id);
     render();
     if (focus) document.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.focus();
     document.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -493,12 +537,23 @@
     const f = e.target.closest('[data-filter]');
     if (f) { filter = f.dataset.filter; store.set('filter', filter); lastShelf = ''; render(); return; }
     if (e.target.closest('#dlChip')) return select($('#dlChip').dataset.id);
+    const sh = e.target.closest('[data-shelf]');
+    if (sh) return setShelf(sh.dataset.shelf);
     const b = e.target.closest('[data-act]');
     if (b && b.dataset.act) act(b.dataset.act, b.dataset.id || selected);
   });
 
   document.addEventListener('change', (e) => {
     if (e.target.id === 'autoSel') api('game', selected, { autoUpdate: e.target.value }).then(() => { toast('Saved'); poll(); }).catch((err) => toast(err.message));
+    if (e.target.id === 'shelfSel') {
+      const g = state.games.find((x) => x.id === selected);
+      api('game', selected, { shelf: e.target.value }).then(async () => {
+        toast(`Moved ${g.title} to ${e.target.value === 'programs' ? 'Programs' : 'Games'}`);
+        await poll();
+        select(g.id);
+        tab = 'options'; lastInfo = ''; render(); // stay where the change was made
+      }).catch((err) => toast(err.message));
+    }
     if (e.target.id === 'favChk') api('game', selected, { favorite: e.target.checked }).then(poll).catch((err) => toast(err.message));
   });
   document.addEventListener('keydown', (e) => {
@@ -635,6 +690,7 @@
     $('#dropText').textContent = 'Choose or drop a .html or .zip file';
     accent = SW[Math.floor(Math.random() * SW.length)];
     document.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', x.dataset.c === accent));
+    document.querySelector(`#addForm input[name="type"][value="${shelf === 'programs' ? 'program' : 'game'}"]`).checked = true;
     $('#addDlg').showModal();
   }
   $('#addBtn').onclick = openAdd;
@@ -677,12 +733,12 @@
       $('#addDlg').close();
       await poll();
       if (r.id) { filter = 'all'; select(r.id); }
-      toast('Game added');
+      toast(fd.get('type') === 'program' ? 'Program added' : 'Game added');
     } catch (err) {
       $('#addError').textContent = err.message;
     }
     $('#addSubmit').disabled = false;
-    $('#addSubmit').textContent = 'Add game';
+    $('#addSubmit').textContent = 'Add';
   });
 
   // ---------- settings ----------
@@ -694,7 +750,6 @@
     $('#setLogin').checked = !!s.startOnLogin;
     $('#setNotify').checked = !!s.notify;
     $('#setLoginRow').hidden = !state?.canStartOnLogin;
-    $('#whereText').textContent = state ? `Games are installed in ${state.gamesDir} and use ${fmtBytes(state.totalSize)}.` : '';
     renderInstalledList();
     $('#aboutText').textContent = state ? `Cadieux Creations ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
     $('#settingsDlg').showModal();

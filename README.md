@@ -56,6 +56,8 @@ A game can also set `"cover"` to an https link to a picture (for example a `cove
 
 For a program that installs and updates itself (like CADieux), use `"kind": "app"` with `"detect"` (where it's installed, per platform: `{"linux": ["/opt/cadieux/cadieux"], "windows": ["%LOCALAPPDATA%\\Programs\\CADieux\\CADieux.exe"]}`) and an optional `"url"` for its online version. The launcher opens the installed copy when it finds one, otherwise the online version, and never downloads or uninstalls it.
 
+Entries go on the **Games** shelf unless they set `"type": "program"`, which puts them on **Programs** (CADieux does). Players can also move anything between the two from its Options tab.
+
 ## Build the launcher
 
 ```sh

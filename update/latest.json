@@ -1,7 +1,7 @@
 {
- "version": "1.6.0",
- "notes": "Apps that install themselves, starting with CADieux: opens your installed copy, or the online version on a computer without it",
- "linux": { "file": "cadieux-games_1.6.0_amd64.deb", "sha256": "7197dad6adba3d933e023c7b7da0b13a9ad14c1f8ed0e5b612a40c1dc1bead30" },
- "windows": { "file": "CadieuxGames-1.6.0-windows.zip", "sha256": "154e9a15d8c38cf2e607064f694a390d1cfddd5372578f9cc503e55a1230d16c" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.6.0.exe", "sha256": "d3b71f5161074a234190550e497ec4f5d2ebdfc31976c85091372d11ca06af56" }
+ "version": "1.7.0",
+ "notes": "Games and Programs now have their own shelves; CADieux is on Programs, and anything can be moved between them from its Options tab",
+ "linux": { "file": "cadieux-games_1.7.0_amd64.deb", "sha256": "9178fe1f5fb67713f3c6d290f5697f83329abd0b14b7d9fdeffc32132818d854" },
+ "windows": { "file": "CadieuxGames-1.7.0-windows.zip", "sha256": "d685f46e9e14cd4651ef5322e61c11728f86fe87f7f9c03cf3c1c61209410928" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.7.0.exe", "sha256": "078c89d6a3a713843477a0de749dba839cd88f63275dc779f215126f607ca24f" }
 }

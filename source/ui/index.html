@@ -13,6 +13,10 @@
     <img src="icon.svg" alt="" width="34" height="34">
     <span>Cadieux Creations</span>
   </div>
+  <div class="shelves" role="tablist" aria-label="Shelves">
+    <button role="tab" data-shelf="games" aria-selected="true">Games <span class="count"></span></button>
+    <button role="tab" data-shelf="programs" aria-selected="false">Programs <span class="count"></span></button>
+  </div>
   <div class="find">
     <label class="search">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>
@@ -52,9 +56,13 @@
 
 <dialog id="addDlg">
   <form method="dialog" id="addForm">
-    <h2>Add a game</h2>
+    <h2>Add to the launcher</h2>
     <p class="muted">Drop a browser game's .html file (or a .zip of its folder) here, or type the full path to a program on this computer.</p>
     <label>Name<input name="title" placeholder="Leave blank to use the file name" autocomplete="off"></label>
+    <fieldset class="kind-pick"><legend>Put it on</legend>
+      <label class="check"><input type="radio" name="type" value="game" checked> <span>Games</span></label>
+      <label class="check"><input type="radio" name="type" value="program"> <span>Programs</span></label>
+    </fieldset>
     <label class="drop" id="drop">
       <input name="file" id="fileInput" type="file" accept=".html,.htm,.zip">
       <span id="dropText">Choose or drop a .html or .zip file</span>
@@ -64,7 +72,7 @@
     <p class="form-error" id="addError" role="alert"></p>
     <div class="row">
       <button value="cancel" class="ghost" formnovalidate>Cancel</button>
-      <button id="addSubmit" class="primary" value="add">Add game</button>
+      <button id="addSubmit" class="primary" value="add">Add</button>
     </div>
   </form>
 </dialog>
