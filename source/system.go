@@ -341,6 +341,24 @@ func (a *App) restartSoon(exe string) {
 	}()
 }
 
+// syncUninstallEntry keeps the version shown in Windows' installed apps list
+// right after the launcher updates itself (only when the installer was used).
+func syncUninstallEntry() {
+	if platform != "windows" {
+		return
+	}
+	key := `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CadieuxCreations`
+	q := exec.Command("reg", "query", key, "/v", "DisplayVersion")
+	hideConsole(q)
+	out, err := q.CombinedOutput()
+	if err != nil || strings.Contains(string(out), Version) {
+		return
+	}
+	c := exec.Command("reg", "add", key, "/v", "DisplayVersion", "/t", "REG_SZ", "/d", Version, "/f")
+	hideConsole(c)
+	_ = c.Run()
+}
+
 func cleanupAfterSelfUpdate() {
 	if self, err := os.Executable(); err == nil {
 		_ = os.Remove(self + ".old")

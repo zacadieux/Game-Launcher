@@ -17,12 +17,29 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
 )
 
 const launcherJob = "_launcher"
+
+// renameRetry renames, retrying briefly: on Windows a virus scanner or the
+// search indexer often holds a just-written file open for a moment.
+func renameRetry(from, to string) error {
+	var err error
+	for i := 0; i < 12; i++ {
+		if err = os.Rename(from, to); err == nil || runtime.GOOS != "windows" {
+			return err
+		}
+		time.Sleep(time.Duration(150*(i+1)) * time.Millisecond)
+	}
+	if strings.Contains(err.Error(), "used by another process") || strings.Contains(err.Error(), "Access is denied") {
+		return errors.New("a game file is in use; close the game (and anything that has its folder open), then try again")
+	}
+	return err
+}
 
 func newRequest(ctx context.Context, u string) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
@@ -259,13 +276,13 @@ func (a *App) installGame(ctx context.Context, id string) error {
 	old := dest + ".old"
 	_ = os.RemoveAll(old)
 	if _, err := os.Stat(dest); err == nil {
-		if err := os.Rename(dest, old); err != nil {
+		if err := renameRetry(dest, old); err != nil {
 			a.mu.Unlock()
 			_ = os.RemoveAll(stage)
 			return err
 		}
 	}
-	if err := os.Rename(stage, dest); err != nil {
+	if err := renameRetry(stage, dest); err != nil {
 		_ = os.Rename(old, dest)
 		a.mu.Unlock()
 		return err
@@ -364,7 +381,7 @@ func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
 			return errors.New("the download was damaged (checksum didn't match); try again")
 		}
 	}
-	return os.Rename(part, dst)
+	return renameRetry(part, dst)
 }
 
 type httpErr struct{ code int }

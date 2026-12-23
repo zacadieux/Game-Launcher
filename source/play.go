@@ -90,7 +90,21 @@ func (a *App) play(id string) error {
 	if _, err := os.Stat(exe); err != nil {
 		return errors.New("the game's files are missing; use Repair in Options")
 	}
+	// Windows shortcuts and links can't be run directly; hand them to Windows
+	if platform == "windows" {
+		switch strings.ToLower(filepath.Ext(exe)) {
+		case ".lnk", ".url":
+			openPath(exe)
+			return nil
+		}
+	}
 	cmd := exec.Command(exe, args...)
+	if platform == "windows" {
+		switch strings.ToLower(filepath.Ext(exe)) {
+		case ".bat", ".cmd":
+			cmd = exec.Command("cmd", append([]string{"/c", exe}, args...)...)
+		}
+	}
 	cmd.Dir = filepath.Dir(exe)
 	logf, _ := os.Create(a.logPath(id))
 	if logf != nil {

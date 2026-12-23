@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.4.0"
+const Version = "1.5.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -383,6 +383,7 @@ func main() {
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 	}
 	cleanupAfterSelfUpdate()
+	go syncUninstallEntry()
 
 	// One launcher at a time: if it's already open, just show its window.
 	instFile := filepath.Join(dd, "instance.json")
@@ -435,8 +436,17 @@ func main() {
 	if port == 0 {
 		port = 47821
 	}
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if err != nil {
+	// Windows can reserve port ranges (Hyper-V, WSL), so try a few fixed
+	// backups before a random port: a random one would hide browser-game saves.
+	var ln net.Listener
+	var err error
+	for _, p := range []int{port, 38517, 29733, 51847} {
+		if ln, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p)); err == nil {
+			break
+		}
+		log.Printf("port %d unavailable: %v", p, err)
+	}
+	if ln == nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			log.Fatal(err)

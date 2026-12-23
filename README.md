@@ -5,7 +5,8 @@ The launcher for all the Cadieux games (it was called Cadieux Games before 1.2.0
 Behind the scenes the package, program and data folder keep the name `cadieux-games` / `CadieuxGames`, so existing installs update in place and keep their games.
 
 - **Linux (Ubuntu):** install `update/cadieux-games_<version>_amd64.deb`, then open **Cadieux Creations** from the app menu.
-- **Windows:** unzip `update/CadieuxGames-<version>-windows.zip` and run `CadieuxGames.exe`.
+- **Windows:** download and run `update/CadieuxCreations-Setup-<version>.exe`. It installs just for you (no administrator password), adds Cadieux Creations to the Start menu (and the desktop if you leave that ticked), and shows up in Settings > Apps so it can be uninstalled like any other app. Uninstalling asks whether to keep your games and saves. The `CadieuxGames-<version>-windows.zip` is the portable version: unzip and run `CadieuxGames.exe`.
+  Because the installer isn't code-signed, Windows SmartScreen may say it doesn't recognise it: choose **More info**, then **Run anyway**.
 
 Games install for your user only (no admin password): `~/.local/share/cadieux-games` on Linux, `%LOCALAPPDATA%\CadieuxGames` on Windows.
 

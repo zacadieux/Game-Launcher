@@ -37,23 +37,27 @@ Description: Cadieux Creations game launcher
  your user only, update themselves, and browser games play offline.
 EOF
 echo "Cadieux Creations launcher. Copyright Cadieux Carpentry LLC." > $R/usr/share/doc/cadieux-games/copyright
-rm -f build/*.deb build/*.zip
+rm -f build/*.deb build/*.zip build/*.exe
 dpkg-deb --root-owner-group -Zxz --build $R build/cadieux-games_${V}_amd64.deb >/dev/null
 W=build/win/CadieuxGames; rm -rf build/win; mkdir -p $W
+winres/build-syso.sh "$V"   # icon, version info and manifest for the Windows exe
 GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui -s -w" -o $W/CadieuxGames.exe .
-printf 'Cadieux Creations %s for Windows (64-bit)\r\n\r\nRun CadieuxGames.exe. Nothing to install: it adds itself to the Start menu as Cadieux Creations the first time, and games and settings go in %%LOCALAPPDATA%%\\CadieuxGames.\r\nIt opens in Microsoft Edge app mode, which every Windows 10/11 PC has.\r\nIf SmartScreen says it does not recognise the app, choose "More info" and "Run anyway".\r\nLater versions update themselves from inside the launcher.\r\n' $V > $W/README.txt
+(cd winres && makensis -V2 -DVERSION="$V" -DEXE="$(cd .. && pwd)/$W/CadieuxGames.exe" -DOUT="$(cd .. && pwd)/build/CadieuxCreations-Setup-${V}.exe" installer.nsi)
+printf 'Cadieux Creations %s for Windows (64-bit)\r\n\r\nThe easiest way to install is CadieuxCreations-Setup.exe from github.com/zacadieux/Game-Launcher (update folder).\r\nThis zip is the portable version: run CadieuxGames.exe. Nothing to install: it adds itself to the Start menu as Cadieux Creations the first time, and games and settings go in %%LOCALAPPDATA%%\\CadieuxGames.\r\nIt opens in Microsoft Edge app mode, which every Windows 10/11 PC has.\r\nIf SmartScreen says it does not recognise the app, choose "More info" and "Run anyway".\r\nLater versions update themselves from inside the launcher.\r\n' $V > $W/README.txt
 (cd build/win && zip -qr ../CadieuxGames-${V}-windows.zip CadieuxGames)
 [ -d "$G/update" ] || exit 0
-rm -f $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip
-cp build/cadieux-games_${V}_amd64.deb build/CadieuxGames-${V}-windows.zip $G/update/
+rm -f $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip $G/update/CadieuxCreations-Setup-*.exe
+cp build/cadieux-games_${V}_amd64.deb build/CadieuxGames-${V}-windows.zip build/CadieuxCreations-Setup-${V}.exe $G/update/
+S=$(sha256sum build/CadieuxCreations-Setup-${V}.exe|cut -d' ' -f1)
 D=$(sha256sum build/cadieux-games_${V}_amd64.deb|cut -d' ' -f1); Z=$(sha256sum build/CadieuxGames-${V}-windows.zip|cut -d' ' -f1)
 cat > $G/update/latest.json <<EOF
 {
  "version": "$V",
  "notes": "$NOTES",
  "linux": { "file": "cadieux-games_${V}_amd64.deb", "sha256": "$D" },
- "windows": { "file": "CadieuxGames-${V}-windows.zip", "sha256": "$Z" }
+ "windows": { "file": "CadieuxGames-${V}-windows.zip", "sha256": "$Z" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-${V}.exe", "sha256": "$S" }
 }
 EOF
-mkdir -p $G/source && cp *.go go.mod catalog.json release.sh $G/source/ && cp -r ui $G/source/
+mkdir -p $G/source && cp *.go go.mod catalog.json release.sh $G/source/ && rm -rf $G/source/ui $G/source/winres && cp -r ui winres $G/source/ && rm -f $G/source/winres/app.rc
 echo "Released $V"
