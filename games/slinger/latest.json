@@ -1,6 +1,6 @@
 {
- "build": 10006,
- "version": "1.0.6",
- "notes": "Slinger's suit is now full powered armour: navy plates with copper trim, segmented armour on the abdomen and limbs, visible hinges and pistons at the joints, armoured hands, boots and helmet.",
- "web": { "file": "slinger-1.0.6.zip", "sha256": "794d21d97b5b0f97db8026383785be933f25e960c30ac24803567522aa05035a" }
+ "build": 10007,
+ "version": "1.0.7",
+ "notes": "Bigger, livelier city: four signature skyscrapers, 12 new named shopfronts lit at night, plazas with fountains, construction sites with turning tower cranes, rooftop water towers and sidewalk sheds. Much faster rendering (about 75-85% fewer triangles per frame) thanks to distance detail for trees, parked cars and small building details. While flying, left click fires the palm blaster (hold for rapid fire) and holding right click charges a new chest blast beam; sling lines are off while flying. New weapon effects: muzzle flashes, bolt streaks, glowing impact marks, embers, a charging hum and a shockwave.",
+ "web": { "file": "slinger-1.0.7.zip", "sha256": "dc08c45c811f04915af32ec06dac131bd464af59f4ac74e83e63db60e5a03f4d" }
 }
