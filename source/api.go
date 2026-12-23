@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +49,7 @@ type GameView struct {
 	LastCrash       *Crash   `json:"lastCrash,omitempty"`
 	FeedError       string   `json:"feedError,omitempty"`
 	AppPath         string   `json:"appPath,omitempty"`
+	AppPlatforms    []string `json:"appPlatforms,omitempty"`
 	Shelf           string   `json:"shelf"`
 	URL             string   `json:"url,omitempty"`
 }
@@ -100,6 +102,10 @@ func (a *App) stateJSON(since int) map[string]any {
 		if cg.Kind == "app" {
 			path := detectApp(cg)
 			v.Kind, v.AppPath, v.URL = "app", path, cg.URL
+			for p := range cg.Detect {
+				v.AppPlatforms = append(v.AppPlatforms, p)
+			}
+			sort.Strings(v.AppPlatforms)
 			v.Available = path != "" || strings.HasPrefix(cg.URL, "https://")
 			a.fillPlayer(&v, cg.ID)
 			v.Installed = path != ""

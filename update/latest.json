@@ -1,7 +1,7 @@
 {
- "version": "1.7.0",
- "notes": "Games and Programs now have their own shelves; CADieux is on Programs, and anything can be moved between them from its Options tab",
- "linux": { "file": "cadieux-games_1.7.0_amd64.deb", "sha256": "9178fe1f5fb67713f3c6d290f5697f83329abd0b14b7d9fdeffc32132818d854" },
- "windows": { "file": "CadieuxGames-1.7.0-windows.zip", "sha256": "d685f46e9e14cd4651ef5322e61c11728f86fe87f7f9c03cf3c1c61209410928" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.7.0.exe", "sha256": "078c89d6a3a713843477a0de749dba839cd88f63275dc779f215126f607ca24f" }
+ "version": "1.8.0",
+ "notes": "VidUp and LANShare on the Programs shelf: opens your installed copies, which keep updating themselves",
+ "linux": { "file": "cadieux-games_1.8.0_amd64.deb", "sha256": "5a859635151b3c87c66da2653f968cb0d260082ca43e2fba2a27791d25886cfd" },
+ "windows": { "file": "CadieuxGames-1.8.0-windows.zip", "sha256": "4fd541be74cd2aef089c0a22584bf138f9c8c5101b94c64680bd7ea376b500b0" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.8.0.exe", "sha256": "33f2645a669b85d03ef808d55d2fd7963aa4d64d2d6edd1b68d0f24a72f60e91" }
 }

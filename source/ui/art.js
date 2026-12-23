@@ -200,6 +200,47 @@
     `);
   }
 
+  function vidup(accent, uid) {
+    const r = rng(53);
+    let px = '';
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++)
+      px += `<rect x="${120 + x * 26}" y="${150 + y * 26}" width="26" height="26" fill="hsl(${230 + r() * 40} 60% ${30 + r() * 30}%)"/>`;
+    return wrap(`
+      <rect width="${W}" height="${H}" fill="url(#vu${uid})"/>
+      <g opacity=".9">${px}</g>
+      <rect x="120" y="150" width="208" height="156" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4"/>
+      <path d="M360 300 L470 220 M470 220 h-46 M470 220 v46" stroke="#fff" stroke-width="12" stroke-linecap="round" fill="none"/>
+      <rect x="500" y="90" width="360" height="270" rx="10" fill="url(#vs${uid})" stroke="#fff" stroke-width="6"/>
+      <path d="M500 300 Q 600 230 690 270 T 860 220 V 350 H 500 Z" fill="#1d1b4f" opacity=".55"/>
+      <circle cx="790" cy="150" r="26" fill="#ffd98a"/>
+      <path d="M655 190 l60 35 -60 35z" fill="#fff"/>
+      <g fill="#ffffff" opacity=".25">${[...Array(9)].map((_, i) => `<rect x="${500 + i * 40 + 8}" y="372" width="24" height="16" rx="3"/>`).join('')}</g>
+      <text x="680" y="440" text-anchor="middle" font-family="Bahnschrift, 'Roboto Condensed', sans-serif" font-weight="700" font-size="40" fill="#fff" opacity=".85">4K</text>
+    `, `<linearGradient id="vu${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3f9e"/><stop offset="1" stop-color="#5b2fb8"/></linearGradient>
+        <linearGradient id="vs${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa7ff"/><stop offset="1" stop-color="#9a7bff"/></linearGradient>`);
+  }
+
+  function lanshare(accent, uid) {
+    const laptop = (x, y) => `<g transform="translate(${x} ${y})">
+      <rect x="0" y="0" width="200" height="130" rx="8" fill="#0e2350" stroke="#cfe0ff" stroke-width="5"/>
+      <rect x="14" y="14" width="172" height="102" rx="3" fill="#1b4fb0"/>
+      <path d="M-24 138 H224 L208 154 H-8 Z" fill="#cfe0ff"/></g>`;
+    let dots = '';
+    for (let i = 0; i < 9; i++) dots += `<circle cx="${330 + i * 37}" cy="270" r="5" fill="#fff" opacity="${(.25 + (i % 3) * .25).toFixed(2)}"/>`;
+    return wrap(`
+      <rect width="${W}" height="${H}" fill="url(#ls${uid})"/>
+      ${[...Array(5)].map((_, i) => `<circle cx="480" cy="270" r="${120 + i * 70}" fill="none" stroke="#fff" stroke-opacity="${(.12 - i * .02).toFixed(2)}" stroke-width="2"/>`).join('')}
+      ${laptop(90, 200)}${laptop(670, 200)}
+      ${dots}
+      <g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M400 210 H560 M530 182 L560 210 L530 238"/>
+        <path d="M560 330 H400 M430 302 L400 330 L430 358"/>
+      </g>
+      <g transform="translate(170 236)"><path d="M0 0h30l10 10h30v40h-70z" fill="#ffd98a"/></g>
+      <g transform="translate(752 236)"><path d="M0 0h30l10 10h30v40h-70z" fill="#ffd98a" opacity=".85"/></g>
+    `, `<linearGradient id="ls${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8fff"/><stop offset="1" stop-color="#1f45a8"/></linearGradient>`);
+  }
+
   function generic(accent, uid, title) {
     const r = rng(hash(title || 'game'));
     let shapes = '';
@@ -226,6 +267,8 @@
       case 'sail': return sail(accent, uid);
       case 'collapse': return collapse(accent, uid);
       case 'blueprint': return blueprint(accent, uid);
+      case 'vidup': return vidup(accent, uid);
+      case 'lanshare': return lanshare(accent, uid);
       default: return generic(accent, uid, game.title);
     }
   };

@@ -161,7 +161,13 @@
       if (g.running) return { main: { label: 'Stop', act: 'stop', cls: 'stop' }, side: [], line: 'Open now' };
       if (g.installed) return { main: { label: 'Open', act: 'play', cls: 'primary play' }, side: g.url ? [['Open online', 'openweb']] : [], line: 'Installed on this computer. It updates itself.' };
       if (g.url) return { main: { label: 'Open online', act: 'play', cls: 'primary play' }, side: [], line: "Not installed on this computer, so this opens the online version." };
-      return { main: { label: 'Not installed', act: null, cls: 'primary off' }, side: [] };
+      const here = state.platform.toLowerCase();
+      const names = { linux: 'Ubuntu', windows: 'Windows', mac: 'Mac' };
+      const made = (g.appPlatforms || []).map((p) => names[p] || p);
+      const line = made.length && !(g.appPlatforms || []).includes(here)
+        ? `Made for ${made.join(' and ')}, so it isn't available on ${state.platform} yet.`
+        : `Not installed on this computer. Once it's installed, it shows up here to open.`;
+      return { main: { label: 'Not installed', act: null, cls: 'primary off' }, side: [], line };
     }
     if (j && j.phase === 'Failed') return { main: { label: 'Try again', act: 'install', cls: 'primary' }, side: [], err: j.error };
     if (g.running && (g.installedKind || g.kind) === 'web') {
@@ -184,8 +190,8 @@
     if (g.kind === 'app') facts.push(['Runs as', g.installed ? state.platform + ' app' : 'Online']);
     else if (g.available || g.installed) facts.push(['Runs as', kindName(g)]);
     if (g.sizeBytes) facts.push(['Size on disk', fmtBytes(g.sizeBytes)]);
-    facts.push(['Played', fmtPlay(g.playtimeSec)]);
-    facts.push(['Last played', fmtAgo(g.lastPlayed)]);
+    facts.push(g.shelf === 'programs' ? ['Time used', g.playtimeSec ? fmtPlay(g.playtimeSec) : 'Not used yet'] : ['Played', fmtPlay(g.playtimeSec)]);
+    facts.push([g.shelf === 'programs' ? 'Last opened' : 'Last played', fmtAgo(g.lastPlayed)]);
 
     let unavailable = '';
     if (!g.available && !g.installed) {
@@ -354,6 +360,7 @@
     if (g.updateAvailable) return '<span class="chip upd">Update</span>';
     if (g.installed) return '';
     if (g.kind === 'app' && g.available) return '<span class="chip">Online</span>';
+    if (g.kind === 'app') return '<span class="chip dim">Not installed</span>';
     if (g.available) return '<span class="chip">Not installed</span>';
     return '<span class="chip dim">Coming soon</span>';
   }

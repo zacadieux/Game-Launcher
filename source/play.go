@@ -91,6 +91,9 @@ func (a *App) play(id string) error {
 		}
 	}
 	args := splitArgs(g.Args)
+	if cg, ok := a.catGame(id); ok && cg.Kind == "app" && len(cg.LaunchArgs) > 0 {
+		args = append(append([]string(nil), cg.LaunchArgs...), args...)
+	}
 	g.LastPlayed = time.Now().Unix()
 	g.Launches++
 	a.saveLocked()

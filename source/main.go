@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.7.0"
+const Version = "1.8.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -76,7 +76,8 @@ type CatGame struct {
 	Type        string              `json:"type,omitempty"`   // "program" puts it on the Programs shelf; games by default
 	Kind        string              `json:"kind,omitempty"`   // "app": installed outside the launcher
 	Detect      map[string][]string `json:"detect,omitempty"` // where to find an installed app, per platform
-	URL         string              `json:"url,omitempty"`    // an app's online version
+	URL         string              `json:"url,omitempty"`
+	LaunchArgs  []string            `json:"launchArgs,omitempty"` // an app's own startup options, before the player's    // an app's online version
 }
 
 type FeedFile struct {

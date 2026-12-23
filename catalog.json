@@ -80,6 +80,44 @@
       },
       "url": "https://cadieux.cadicarp.com/",
       "type": "program"
+    },
+    {
+      "id": "vidup",
+      "title": "VidUp",
+      "tagline": "Make your videos sharper",
+      "description": "Upscale and clean up video with Real-ESRGAN on your graphics card, or ffmpeg. Organize a video library, copy DVDs, shrink bulky files and download from links.",
+      "genre": "Video",
+      "accent": "#8b6cff",
+      "art": "vidup",
+      "kind": "app",
+      "type": "program",
+      "detect": {
+        "linux": [
+          "/usr/bin/vidup"
+        ]
+      },
+      "launchArgs": [
+        "--gui"
+      ]
+    },
+    {
+      "id": "lanshare",
+      "title": "LANShare",
+      "tagline": "Send files between your computers",
+      "description": "Finds the other computers on your home network that run LANShare, so you can drop files across without a USB stick or the cloud.",
+      "genre": "Utility",
+      "accent": "#4f8fff",
+      "art": "lanshare",
+      "kind": "app",
+      "type": "program",
+      "detect": {
+        "linux": [
+          "/usr/bin/lanshare"
+        ]
+      },
+      "launchArgs": [
+        "open"
+      ]
     }
   ]
 }
