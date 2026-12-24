@@ -37,7 +37,7 @@ Games install for your user only (no admin password): `~/.local/share/cadieux-ga
 
 Files are fetched from the same folder as `latest.json` (or set `"url"` for a full link). A computer gets its own native build when there is one, otherwise the `web` build. A higher `build` (or `version`) shows **Update** in the launcher, and games update on their own when auto-update is on.
 
-Games with their own repo publish there: Heavy Diggin' from `zacadieux/Heavy-Diggin/update/`, Sea Seeker from `zacadieux/sea-seeker/update/`, The Collapse from `zacadieux/the-collapse/update/` (run its `publish-update.sh`). The browser games without a repo of their own (Slinger, Abyssal Salvage) live in `games/` here.
+Games with their own repo publish there: Heavy Diggin' from `zacadieux/Heavy-Diggin/update/`, Sea Seeker from `zacadieux/sea-seeker/update/`, The Collapse from `zacadieux/the-collapse/update/`, Underkarst from `zacadieux/Underkarst/update/` (run the repo's `publish-update.sh`). The browser games without a repo of their own (Slinger, Abyssal Salvage) live in `games/` here.
 
 ## Publish a browser game
 

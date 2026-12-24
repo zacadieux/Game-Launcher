@@ -59,6 +59,16 @@
       "feed": "https://raw.githubusercontent.com/zacadieux/the-collapse/main/update/latest.json"
     },
     {
+      "id": "underkarst",
+      "title": "Underkarst",
+      "tagline": "Go down. Map it. Get back out.",
+      "description": "Explore realistic limestone caves in first person. Every name grows a different cave: rig ropes, crawl, swim and climb down to the river, survey and photograph what you find, and carry it back to camp.",
+      "genre": "Adventure",
+      "accent": "#ff2f7e",
+      "cover": "https://raw.githubusercontent.com/zacadieux/Underkarst/main/cover.png",
+      "feed": "https://raw.githubusercontent.com/zacadieux/Underkarst/main/update/latest.json"
+    },
+    {
       "id": "cadieux",
       "title": "CADieux",
       "tagline": "Design homes in 2D and 3D",
