@@ -1,7 +1,7 @@
 {
- "version": "1.10.0",
- "notes": "Windows backup for Ubuntu programs: if a Windows version won't install or run, use the Ubuntu version through WSL. The launcher can set up WSL, install the .deb into it, and open it from there",
- "linux": { "file": "cadieux-games_1.10.0_amd64.deb", "sha256": "be4e1f90245fe36b8cca6c34efbb0660e2bfb747bd4d828a9a547d7e069b4d6a" },
- "windows": { "file": "CadieuxGames-1.10.0-windows.zip", "sha256": "8f9a2aaebcec2ae01d60d0ae9914caee35fdbc2756c8edab193b64c111ff42bb" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.10.0.exe", "sha256": "d16c3d27c38cf9582e43251fc7adc3f227d625bf0024613f3ef3471c6070df82" }
+ "version": "1.11.0",
+ "notes": "Browser-game saves are backed up while you play and restored if the browser loses them; each game now has its own storage space; the previous run's log is kept",
+ "linux": { "file": "cadieux-games_1.11.0_amd64.deb", "sha256": "6333e140c84688a44a6e24cbf2973c09651e509d9cb4406e05db504e8b76bd49" },
+ "windows": { "file": "CadieuxGames-1.11.0-windows.zip", "sha256": "bc330939f2572d925168760a24af4b2ba0c08251039f993b61cb89f0a083ad4c" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.11.0.exe", "sha256": "0d051ffd58a08732061f55083d0c6f97ac58cf902aedaeaa9ec5dfc8ebd9bfb6" }
 }

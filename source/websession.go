@@ -29,6 +29,38 @@ const sessionJS = `(() => {
   setInterval(() => { if (!document.hidden) beat(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
   addEventListener('pagehide', () => beat(true));
+
+  // save keeping: only on the game's own address, where storage is its alone
+  if (location.hostname !== id + '.localhost') return;
+  let ls; try { ls = window.localStorage; } catch (e) { return; }
+  try {
+    // before the game runs: put a backup back if the browser has none (or one was asked for)
+    const x = new XMLHttpRequest();
+    x.open('GET', '/__saves/' + id + '?empty=' + (ls.length ? 0 : 1), false);
+    x.send();
+    if (x.status === 200) {
+      const r = JSON.parse(x.responseText || '{}');
+      if (r.data) { ls.clear(); for (const k of Object.keys(r.data)) ls.setItem(k, r.data[k]); }
+    }
+  } catch (e) {}
+  const snap = () => { const o = {}; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); o[k] = ls.getItem(k); } return JSON.stringify(o); };
+  let last = snap(), dirty = !!ls.length;
+  const P = Storage.prototype;
+  for (const m of ['setItem', 'removeItem', 'clear']) {
+    const f = P[m];
+    P[m] = function () { const r = f.apply(this, arguments); if (this === ls) dirty = true; return r; };
+  }
+  const push = () => {
+    if (!dirty) return;
+    dirty = false;
+    const s = snap();
+    if (s === last) return;
+    last = s;
+    try { fetch('/__saves/' + id, { method: 'POST', body: s, keepalive: s.length < 60000, headers: { 'Content-Type': 'application/json' } }); } catch (e) {}
+  };
+  setInterval(push, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });
+  addEventListener('pagehide', push);
 })();`
 
 // busyLocked reports whether a game is open right now, native or browser.
@@ -47,6 +79,10 @@ func (a *App) handleBeat(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/__session/")
 	if r.Method != "POST" || !idRe.MatchString(id) {
 		http.NotFound(w, r)
+		return
+	}
+	if !a.fromGame(r, id, true) { // other websites can't add play time
+		http.Error(w, "forbidden", 403)
 		return
 	}
 	end := r.URL.Query().Get("end") != ""

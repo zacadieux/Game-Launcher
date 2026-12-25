@@ -76,7 +76,7 @@ func (a *App) play(id string) error {
 		}
 	} else if lg, i := a.localGame(id); i >= 0 {
 		if lg.Kind == "web" {
-			webURL = a.baseURL + "/play/" + id + "/"
+			webURL = a.gameOrigin(id) + "/play/" + id + "/"
 		} else {
 			exe = lg.Path
 		}
@@ -90,7 +90,7 @@ func (a *App) play(id string) error {
 			if strings.EqualFold(entry, "index.html") {
 				entry = ""
 			}
-			webURL = a.baseURL + "/play/" + id + "/" + entry
+			webURL = a.gameOrigin(id) + "/play/" + id + "/" + entry
 		} else {
 			exe = filepath.Join(a.gamesDir, id, filepath.FromSlash(g.Installed.Exec))
 		}

@@ -54,6 +54,9 @@ type GameView struct {
 	UseWSL          bool     `json:"useWSL"`
 	ViaWSL          bool     `json:"viaWSL"`
 	CanWSL          bool     `json:"canWSL"`
+	SaveAt          int64    `json:"saveAt,omitempty"`
+	SaveBytes       int64    `json:"saveBytes,omitempty"`
+	SavePrev        bool     `json:"savePrev,omitempty"`
 	Shelf           string   `json:"shelf"`
 	URL             string   `json:"url,omitempty"`
 }
@@ -71,6 +74,8 @@ func (a *App) shelfFor(id, typ string) string {
 }
 
 func (a *App) fillPlayer(v *GameView, id string) {
+	si := a.saveInfo(id)
+	v.SaveAt, v.SaveBytes, v.SavePrev = si.At, si.Bytes, si.Prev
 	if g := a.store.Games[id]; g != nil {
 		v.PlaytimeSec, v.LastPlayed, v.Launches = g.PlaytimeSec, g.LastPlayed, g.Launches
 		v.SizeBytes, v.Args, v.AutoUpdate, v.Favorite = g.SizeBytes, g.Args, g.AutoUpdate, g.Favorite
@@ -182,6 +187,7 @@ func (a *App) stateJSON(since int) map[string]any {
 		"totalSize":       total,
 		"refreshedAt":     a.refreshed.Unix(),
 		"offline":         a.offline,
+		"savesMoved":      a.store.SavesMoved,
 		"wsl":             map[string]bool{"enabled": wslEnabled(), "checked": a.wsl.checked, "available": a.wsl.available},
 		"events":          evs,
 		"eventSeq":        a.eventSeq,
@@ -373,6 +379,37 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(body.URL, "https://") {
 			openPath(body.URL)
 		}
+		ok()
+	case "legacy-saves":
+		var all map[string]string
+		if err := json.NewDecoder(io.LimitReader(r.Body, 32<<20)).Decode(&all); err != nil {
+			writeErr(w, err)
+			return
+		}
+		counts, err := a.adoptLegacySaves(all)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		writeJSON(w, map[string]any{"moved": counts})
+	case "restore-saves":
+		var body struct{ Previous bool }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		a.mu.Lock()
+		busy := a.busyLocked(id)
+		a.mu.Unlock()
+		if busy {
+			writeErr(w, errors.New("close the game first, then restore"))
+			return
+		}
+		if err := a.restoreSaves(id, body.Previous); err != nil {
+			writeErr(w, err)
+			return
+		}
+		ok()
+	case "saves-folder":
+		_ = os.MkdirAll(a.savesDir(), 0o755)
+		openPath(a.savesDir())
 		ok()
 	case "wsl-install":
 		if err := a.installDebInWSL(id, r); err != nil {

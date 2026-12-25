@@ -295,6 +295,16 @@
       return `<div class="opt wsl-box"><span>Ubuntu version (WSL)</span>${body}</div>`;
     }
     const native = (g.installedKind || g.kind) === 'native';
+    const web = (g.installedKind || g.kind) === 'web';
+    const saves = web && g.installed ? `
+        <div class="opt saves-box"><span>Saves</span>
+          <p class="muted small">${g.saveAt ? `Backed up ${esc(fmtAgo(g.saveAt).toLowerCase())} (${fmtBytes(g.saveBytes)}). The launcher copies your progress while you play and puts it back if the browser ever loses it.` : "The launcher backs up your progress while you play, and puts it back if the browser ever loses it. There's no backup yet: play the game once to make one."}</p>
+          <div class="opt-buttons">
+            ${g.saveAt ? '<button class="ghost" data-act="restoreSave">Restore last backup</button>' : ''}
+            ${g.savePrev ? '<button class="ghost" data-act="restorePrev">Restore older backup</button>' : ''}
+            <button class="link" data-act="savesFolder">Open saves folder</button>
+          </div>
+        </div>` : '';
     return `
       <div class="opts">
         ${native ? `
@@ -317,6 +327,7 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" id="favChk" ${g.favorite ? 'checked' : ''}> <span>Pin to the front of the shelf</span></label>
+        ${saves}
         <div class="opt-buttons">
           ${g.installed && !g.local ? `<button class="ghost" data-act="repair">Repair game files</button>` : ''}
           ${g.installed ? `<button class="ghost" data-act="folder">${g.local && native ? 'Open program folder' : 'Open game folder'}</button>` : ''}
@@ -484,7 +495,24 @@
       handleEvents(s.events);
       eventSeq = s.eventSeq;
       render();
+      if (!s.savesMoved) moveSharedSaves();
     } catch { /* launcher restarting */ }
+  }
+
+  // Browser games used to share this window's address, so their saves are in
+  // this window's storage. Hand them to the launcher once, which gives each
+  // game its own copy at its new address.
+  let moving = false;
+  async function moveSharedSaves() {
+    if (moving) return;
+    moving = true;
+    try {
+      const all = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); all[k] = localStorage.getItem(k); }
+      const r = await api('legacy-saves', '', all);
+      const n = Object.keys(r.moved || {}).length;
+      if (n) toast(`Moved saves for ${n} game${n > 1 ? 's' : ''} to their own space`);
+    } catch (e) { moving = false; }
   }
 
   // ---------- actions ----------
@@ -517,6 +545,20 @@
           await api('game', id, { args: $('#argsInput').value });
           $('#argsInput').blur();
           toast('Launch options saved');
+          break;
+        case 'restoreSave':
+        case 'restorePrev': {
+          const prev = action === 'restorePrev';
+          const ok = await askConfirm(prev ? `Go back to the older backup of ${g.title}?` : `Restore ${g.title}'s last backup?`,
+            (prev ? "The game goes back to the save before the latest one. The latest is kept in the saves folder, in case you change your mind. " : "")
+            + 'It takes effect the next time you start the game, replacing whatever progress the browser has now.', 'Restore');
+          if (!ok) return;
+          await api('restore-saves', id, { previous: prev });
+          toast('Restored. Start the game to pick up from there.');
+          break;
+        }
+        case 'savesFolder':
+          await api('saves-folder');
           break;
         case 'wslPanel':
           tab = 'options'; lastInfo = ''; render();

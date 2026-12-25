@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.10.0"
+const Version = "1.11.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -161,6 +161,7 @@ type Store struct {
 	Settings       Settings              `json:"settings"`
 	MenuShortcutOK bool                  `json:"menuShortcutOK,omitempty"`
 	MenuName       string                `json:"menuName,omitempty"`
+	SavesMoved     bool                  `json:"savesMoved,omitempty"` // browser-game saves moved off the shared address
 }
 
 type Job struct {
@@ -199,6 +200,7 @@ type App struct {
 	background bool
 	token      string
 	baseURL    string
+	port       int
 	client     *http.Client
 	events     []Event
 	eventSeq   int
@@ -389,6 +391,7 @@ func main() {
 
 	dd := dataDirectory()
 	_ = os.MkdirAll(dd, 0o755)
+	_ = os.Rename(filepath.Join(dd, "launcher.log"), filepath.Join(dd, "launcher.prev.log")) // keep the last run's log
 	if f, err := os.OpenFile(filepath.Join(dd, "launcher.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 	}
@@ -464,6 +467,7 @@ func main() {
 	}
 	port = ln.Addr().(*net.TCPAddr).Port
 	a.baseURL = fmt.Sprintf("http://127.0.0.1:%d", port)
+	a.port = port
 	ib, _ := json.Marshal(instanceInfo{Port: port, Token: a.token})
 	_ = os.WriteFile(instFile, ib, 0o600)
 
@@ -473,6 +477,7 @@ func main() {
 	mux.HandleFunc("/play/", a.servePlay)
 	mux.HandleFunc("/__session.js", a.serveSessionJS)
 	mux.HandleFunc("/__session/", a.handleBeat)
+	mux.HandleFunc("/__saves/", a.handleSaves)
 	mux.HandleFunc("/cover/", a.serveCover)
 	mux.Handle("/", http.FileServer(http.FS(ui)))
 
