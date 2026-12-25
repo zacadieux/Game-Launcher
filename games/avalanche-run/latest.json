@@ -1,0 +1,6 @@
+{
+ "build": 10000,
+ "version": "1.0.0",
+ "notes": "Avalanche Run joins the launcher, now playable offline",
+ "web": { "file": "avalanche-run-1.0.0.zip", "sha256": "1ca94e2d9f7acc043e35c4d9f38725b96da54df8daecbabe158fbd851d132abe" }
+}

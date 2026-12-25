@@ -69,6 +69,16 @@
       "feed": "https://raw.githubusercontent.com/zacadieux/Underkarst/main/update/latest.json"
     },
     {
+      "id": "avalanche-run",
+      "title": "Avalanche Run",
+      "tagline": "Outrun the snow",
+      "description": "Ski or snowboard down a winding mountain with an avalanche on your heels. Dodge the ravines, go as far as you can, then spend your points on upgrades for the next run.",
+      "genre": "Action",
+      "accent": "#e8483a",
+      "cover": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/avalanche-run/cover.png",
+      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/avalanche-run/latest.json"
+    },
+    {
       "id": "cadieux",
       "title": "CADieux",
       "tagline": "Design homes in 2D and 3D",
