@@ -312,6 +312,14 @@
           <span class="opt-row"><input id="argsInput" value="${esc(g.args)}" placeholder="e.g. --fullscreen --width 2560" autocomplete="off"><button class="ghost" data-act="saveArgs">Save</button></span>
           <small>Added after the program's name each time it starts.</small>
         </label>` : ''}
+        ${g.canBrowser ? `
+        <label class="opt">Play in
+          <select id="playSel">
+            <option value="" ${!g.playIn ? 'selected' : ''}>Desktop app for ${esc(state.platform)} (recommended)</option>
+            <option value="browser" ${g.playIn === 'browser' ? 'selected' : ''}>Browser</option>
+          </select>
+          <small>${g.installed ? 'Switching downloads the other version.' : ''}${state.platform === 'Ubuntu' || state.platform === 'Linux' ? ' The desktop app installs like a normal Ubuntu package, so it asks for your password.' : ''}</small>
+        </label>` : ''}
         ${g.local ? '' : `
         <label class="opt">Updates
           <select id="autoSel">
@@ -638,6 +646,7 @@
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'playSel') api('game', selected, { playIn: e.target.value }).then(() => { toast(e.target.value === 'browser' ? 'Switching to the browser version' : 'Switching to the desktop app'); poll(); }).catch((err) => toast(err.message));
     if (e.target.id === 'autoSel') api('game', selected, { autoUpdate: e.target.value }).then(() => { toast('Saved'); poll(); }).catch((err) => toast(err.message));
     if (e.target.id === 'shelfSel') {
       const g = state.games.find((x) => x.id === selected);

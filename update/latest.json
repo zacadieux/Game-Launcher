@@ -1,7 +1,7 @@
 {
- "version": "1.11.0",
- "notes": "Browser-game saves are backed up while you play and restored if the browser loses them; each game now has its own storage space; the previous run's log is kept",
- "linux": { "file": "cadieux-games_1.11.0_amd64.deb", "sha256": "6333e140c84688a44a6e24cbf2973c09651e509d9cb4406e05db504e8b76bd49" },
- "windows": { "file": "CadieuxGames-1.11.0-windows.zip", "sha256": "bc330939f2572d925168760a24af4b2ba0c08251039f993b61cb89f0a083ad4c" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.11.0.exe", "sha256": "0d051ffd58a08732061f55083d0c6f97ac58cf902aedaeaa9ec5dfc8ebd9bfb6" }
+ "version": "1.12.0",
+ "notes": "Games that come as both a desktop app and a browser game now run as the desktop app by default, with a Play in option in each game's Options to switch to the browser. On Ubuntu, Slinger's desktop app installs like a normal Ubuntu package (asks for your password when it installs or updates).",
+ "linux": { "file": "cadieux-games_1.12.0_amd64.deb", "sha256": "1b3fea5737ec167941b978dd394892fd23625f2e03622b369bcee1e2ec66341e" },
+ "windows": { "file": "CadieuxGames-1.12.0-windows.zip", "sha256": "5afd3ce8879e1e8e45f5927edfdc13278ac99b434a8ef928ed6556bece31e022" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.12.0.exe", "sha256": "4488c20ab1816aca2b45ef6c7b8372a7bd465ab9246d37f00fe627e9a9b610fb" }
 }

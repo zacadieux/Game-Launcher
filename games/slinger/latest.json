@@ -1,7 +1,7 @@
 {
  "build": 10008,
  "version": "1.0.8",
- "notes": "Slinger now runs as a Windows program from the launcher instead of in the browser (faster, full GPU, its own window; F11 for full screen). Smoother rendering: the hero is drawn with far fewer draw calls, every shader is prepared while the menu loads so new effects no longer cause a hitch, and distant orbs are simpler.",
+ "notes": "Slinger now runs as a desktop app from the launcher instead of in the browser: a Windows program on Windows, and on Ubuntu a normal Ubuntu package (the launcher asks for your password to install it; needs launcher 1.12). You can still pick the browser version under Options > Play in. Smoother rendering: the hero is drawn with far fewer draw calls, every shader is prepared while the menu loads so new effects no longer cause a hitch, and distant orbs are simpler.",
  "web": {
   "file": "slinger-1.0.8.zip",
   "sha256": "5e9d8898c62420e83a74d8259801f543ff011a41c9ba771ea8feb1681b3794d3"
@@ -10,5 +10,10 @@
   "file": "Slinger-1.0.8-windows.zip",
   "sha256": "d4720e74d199e13915f80f1e57310472951f99b988e6e20ddd040abf76513d0b",
   "exec": "Slinger/Slinger.exe"
+ },
+ "linuxSystem": {
+  "file": "slinger_1.0.8_amd64.deb",
+  "sha256": "0b6cc3e0f9e52de0215b4815a9d8138bda8a5ab84c498d98bdb85a736df37c2f",
+  "exec": "/usr/bin/slinger"
  }
 }

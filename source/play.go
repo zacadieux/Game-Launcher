@@ -93,6 +93,9 @@ func (a *App) play(id string) error {
 			webURL = a.gameOrigin(id) + "/play/" + id + "/" + entry
 		} else {
 			exe = filepath.Join(a.gamesDir, id, filepath.FromSlash(g.Installed.Exec))
+			if filepath.IsAbs(g.Installed.Exec) {
+				exe = g.Installed.Exec // installed system-wide
+			}
 		}
 	}
 	args := splitArgs(g.Args)

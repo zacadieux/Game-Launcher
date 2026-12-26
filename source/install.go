@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -205,11 +206,11 @@ func (a *App) installGame(ctx context.Context, id string) error {
 	cg, ok := a.catGame(id)
 	f := a.feeds[id]
 	wasInstalled := a.store.Games[id] != nil && a.store.Games[id].Installed != nil
+	ff, kind := a.pickGameLocked(id, f)
 	a.mu.Unlock()
 	if !ok {
 		return errors.New("game not in the catalog")
 	}
-	ff, kind := pickFile(f)
 	if ff == nil {
 		return fmt.Errorf("no download for %s yet", platformName())
 	}
@@ -233,6 +234,9 @@ func (a *App) installGame(ctx context.Context, id string) error {
 	defer os.Remove(file)
 
 	a.setPhase(id, "Installing")
+	if kind == "native" && platform == "linux" && ff.Install == "system" && strings.HasSuffix(strings.ToLower(name), ".deb") {
+		return a.installSystemDeb(id, cg, f, ff, file, wasInstalled)
+	}
 	dest := filepath.Join(a.gamesDir, id)
 	stage := dest + ".new"
 	_ = os.RemoveAll(stage)
@@ -307,6 +311,100 @@ func (a *App) installGame(ctx context.Context, id string) error {
 		a.addShortcut(id, cg.Title, filepath.Join(dest, filepath.FromSlash(inst.Exec)))
 	}
 	return nil
+}
+
+// installSystemDeb installs a game's .deb with the system package manager, the way
+// double-clicking it would: it lands in /opt or /usr, its own setup scripts run (an
+// Electron game's sandbox helper, its menu entry), and the player types their password.
+func (a *App) installSystemDeb(id string, cg CatGame, f *Feed, ff *FeedFile, file string, wasInstalled bool) error {
+	field := func(k string) string {
+		out, err := exec.Command("dpkg-deb", "-f", file, k).Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	pkg := field("Package")
+	if pkg == "" {
+		return errors.New("couldn't read the package (is dpkg-deb installed?)")
+	}
+	pk, err := exec.LookPath("pkexec")
+	if err != nil {
+		return errors.New("installing the desktop version needs pkexec (sudo apt install pkexec), or choose the browser version in Options")
+	}
+	abs, _ := filepath.Abs(file)
+	// apt fetches anything the package depends on; plain dpkg if apt is busy or missing
+	out, err := exec.Command(pk, "apt-get", "install", "-y", "--allow-downgrades", "--reinstall", abs).CombinedOutput()
+	if err != nil {
+		log.Printf("pkexec apt-get install %s: %v %s", pkg, err, out)
+		if ee := (*exec.ExitError)(nil); errors.As(err, &ee) && (ee.ExitCode() == 126 || ee.ExitCode() == 127) {
+			return errors.New("install cancelled: the password prompt was closed")
+		}
+		out2, err2 := exec.Command(pk, "dpkg", "-i", abs).CombinedOutput()
+		if err2 != nil {
+			log.Printf("pkexec dpkg -i %s: %v %s", pkg, err2, out2)
+			return fmt.Errorf("the system install failed: %s", lastLine(string(out2)))
+		}
+	}
+	ex := ff.Exec
+	if ex == "" && cg.Exec != nil {
+		ex = cg.Exec[platform]
+	}
+	if !filepath.IsAbs(ex) {
+		ex = ""
+		if lst, err := exec.Command("dpkg", "-L", pkg).Output(); err == nil {
+			for _, pre := range []string{"/usr/games/", "/usr/bin/"} {
+				for _, l := range strings.Split(string(lst), "\n") {
+					if strings.HasPrefix(l, pre) && ex == "" {
+						ex = strings.TrimSpace(l)
+					}
+				}
+			}
+		}
+	}
+	if ex == "" {
+		return errors.New("installed, but couldn't find the game's program")
+	}
+	var size int64
+	if kb, err := strconv.ParseInt(field("Installed-Size"), 10, 64); err == nil {
+		size = kb * 1024
+	}
+	a.mu.Lock()
+	g := a.gs(id)
+	g.Installed = &Installed{Version: f.Version, Build: f.Build, Kind: "native", Exec: ex, Pkg: pkg, InstalledAt: time.Now().Unix()}
+	g.SizeBytes = size
+	a.recordChangeLocked(id, f)
+	if wasInstalled {
+		a.emitLocked("updated", id, fmt.Sprintf("%s updated to %s", cg.Title, f.Version))
+	} else {
+		a.emitLocked("installed", id, cg.Title+" is ready to play")
+	}
+	a.saveLocked()
+	a.mu.Unlock()
+	_ = os.RemoveAll(filepath.Join(a.gamesDir, id)) // an earlier browser or unpacked copy
+	a.removeShortcut(id, cg.Title)                  // the package brings its own menu entry
+	return nil
+}
+
+func removeSystemPkg(pkg string) error {
+	if _, err := exec.Command("dpkg", "-s", pkg).Output(); err != nil {
+		return nil // already gone
+	}
+	pk, err := exec.LookPath("pkexec")
+	if err != nil {
+		return fmt.Errorf("remove it with: sudo apt remove %s", pkg)
+	}
+	out, err := exec.Command(pk, "apt-get", "remove", "-y", pkg).CombinedOutput()
+	if err != nil {
+		log.Printf("pkexec apt-get remove %s: %v %s", pkg, err, out)
+		return errors.New("uninstall cancelled or failed: " + lastLine(string(out)))
+	}
+	return nil
+}
+
+func lastLine(s string) string {
+	ls := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(ls[len(ls)-1])
 }
 
 func (a *App) setPhase(id, phase string) {
@@ -715,6 +813,15 @@ func (a *App) uninstall(id string) error {
 		delete(a.store.Games, id)
 		a.saveLocked()
 		return nil
+	}
+	if g := a.store.Games[id]; g != nil && g.Installed != nil && g.Installed.Pkg != "" {
+		pkg := g.Installed.Pkg
+		a.mu.Unlock() // the password prompt can take a while
+		err := removeSystemPkg(pkg)
+		a.mu.Lock()
+		if err != nil {
+			return err
+		}
 	}
 	if err := os.RemoveAll(filepath.Join(a.gamesDir, id)); err != nil {
 		return err

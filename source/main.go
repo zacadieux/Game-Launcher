@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.11.0"
+const Version = "1.12.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -88,6 +88,9 @@ type FeedFile struct {
 	Size   int64  `json:"size"`
 	Exec   string `json:"exec"`
 	Entry  string `json:"entry"`
+	// "system": a Linux .deb installed with the system package manager (asks for the password)
+	// instead of unpacked into the launcher's games folder; Exec is then an absolute path
+	Install string `json:"install,omitempty"`
 }
 
 type Feed struct {
@@ -96,10 +99,13 @@ type Feed struct {
 	Notes   string    `json:"notes"`
 	Base    string    `json:"base"`
 	Linux   *FeedFile `json:"linux"`
-	Windows *FeedFile `json:"windows"`
-	Mac     *FeedFile `json:"mac"`
-	Web     *FeedFile `json:"web"`
-	FeedURL string    `json:"feedURL,omitempty"`
+	// a Linux .deb to install system-wide; under its own key so launchers before 1.12, which
+	// can only unpack packages, keep using the browser build
+	LinuxSystem *FeedFile `json:"linuxSystem"`
+	Windows     *FeedFile `json:"windows"`
+	Mac         *FeedFile `json:"mac"`
+	Web         *FeedFile `json:"web"`
+	FeedURL     string    `json:"feedURL,omitempty"`
 }
 
 type Installed struct {
@@ -108,6 +114,7 @@ type Installed struct {
 	Kind        string `json:"kind"` // native | web
 	Exec        string `json:"exec,omitempty"`
 	Entry       string `json:"entry,omitempty"`
+	Pkg         string `json:"pkg,omitempty"` // system package name, for installs made with the package manager
 	InstalledAt int64  `json:"installedAt"`
 }
 
@@ -135,7 +142,8 @@ type GameState struct {
 	LastCrash   *Crash     `json:"lastCrash,omitempty"`
 	Favorite    bool       `json:"favorite,omitempty"`
 	Shelf       string     `json:"shelf,omitempty"`
-	UseWSL      bool       `json:"useWSL,omitempty"` // open the Ubuntu copy through WSL even if a Windows one exists // player's choice: "games" or "programs"
+	UseWSL      bool       `json:"useWSL,omitempty"`
+	PlayIn      string     `json:"playIn,omitempty"` // "" the desktop build when there is one, "browser" the browser build // open the Ubuntu copy through WSL even if a Windows one exists // player's choice: "games" or "programs"
 }
 
 type LocalGame struct {

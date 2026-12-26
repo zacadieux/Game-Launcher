@@ -191,14 +191,35 @@ func (a *App) wantsAutoUpdateLocked(id string) bool {
 }
 
 // pick the file for this computer: a native build first, else the browser build.
-func pickFile(f *Feed) (*FeedFile, string) {
+func pickFile(f *Feed) (*FeedFile, string) { return pickFileFor(f, "") }
+
+// pickGameLocked picks a game's build, honouring the player's "play in browser" choice.
+func (a *App) pickGameLocked(id string, f *Feed) (*FeedFile, string) {
+	pref := ""
+	if g := a.store.Games[id]; g != nil {
+		pref = g.PlayIn
+	}
+	return pickFileFor(f, pref)
+}
+
+func hasWeb(f *Feed) bool    { return f != nil && f.Web != nil && (f.Web.File != "" || f.Web.URL != "") }
+func hasNative(f *Feed) bool { ff, k := pickFileFor(f, ""); return ff != nil && k == "native" }
+
+func pickFileFor(f *Feed, pref string) (*FeedFile, string) {
 	if f == nil {
 		return nil, ""
+	}
+	if pref == "browser" && hasWeb(f) {
+		return f.Web, "web"
 	}
 	var native *FeedFile
 	switch platform {
 	case "linux":
 		native = f.Linux
+		if (native == nil || (native.File == "" && native.URL == "")) && f.LinuxSystem != nil {
+			native = f.LinuxSystem
+			native.Install = "system"
+		}
 	case "windows":
 		native = f.Windows
 	case "mac":
@@ -267,11 +288,12 @@ func (a *App) updateAvailableLocked(id string) bool {
 		return false
 	}
 	f := a.feeds[id]
-	ff, kind := pickFile(f)
+	ff, kind := a.pickGameLocked(id, f)
 	if ff == nil {
 		return false
 	}
-	// a browser build installed but a native build now exists counts as an update
+	// a browser build installed but a native build now exists (or the other way round,
+	// after the player switches) counts as an update
 	if kind != g.Installed.Kind {
 		return true
 	}

@@ -52,6 +52,8 @@ type GameView struct {
 	AppPlatforms    []string `json:"appPlatforms,omitempty"`
 	WSLPath         string   `json:"wslPath,omitempty"`
 	UseWSL          bool     `json:"useWSL"`
+	CanBrowser      bool     `json:"canBrowser"` // both a desktop and a browser build exist
+	PlayIn          string   `json:"playIn"`
 	ViaWSL          bool     `json:"viaWSL"`
 	CanWSL          bool     `json:"canWSL"`
 	SaveAt          int64    `json:"saveAt,omitempty"`
@@ -132,8 +134,12 @@ func (a *App) stateJSON(since int) map[string]any {
 			continue
 		}
 		f := a.feeds[cg.ID]
-		if ff, kind := pickFile(f); ff != nil {
+		if ff, kind := a.pickGameLocked(cg.ID, f); ff != nil {
 			v.Available, v.Kind, v.LatestVersion, v.Notes = true, kind, f.Version, f.Notes
+		}
+		v.CanBrowser = hasWeb(f) && hasNative(f)
+		if g := a.store.Games[cg.ID]; g != nil {
+			v.PlayIn = g.PlayIn
 		}
 		v.FeedError = a.feedErr[cg.ID]
 		a.fillPlayer(&v, cg.ID)
@@ -293,6 +299,11 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if id != "" {
 			if lg, i := a.localGame(id); i >= 0 && lg.Kind == "native" {
 				p = filepath.Dir(lg.Path)
+			} else if g := a.store.Games[id]; g != nil && g.Installed != nil && filepath.IsAbs(g.Installed.Exec) {
+				p = filepath.Dir(g.Installed.Exec)
+				if r, err := filepath.EvalSymlinks(g.Installed.Exec); err == nil {
+					p = filepath.Dir(r)
+				}
 			} else if _, err := os.Stat(filepath.Join(a.gamesDir, id)); err == nil {
 				p = filepath.Join(a.gamesDir, id)
 			}
@@ -338,6 +349,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			Favorite   *bool   `json:"favorite"`
 			Shelf      *string `json:"shelf"`
 			UseWSL     *bool   `json:"useWSL"`
+			PlayIn     *string `json:"playIn"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeErr(w, err)
@@ -360,11 +372,19 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		if body.UseWSL != nil {
 			g.UseWSL = *body.UseWSL
 		}
+		switchBuild := false
+		if body.PlayIn != nil && (*body.PlayIn == "" || *body.PlayIn == "browser") && g.PlayIn != *body.PlayIn {
+			g.PlayIn = *body.PlayIn
+			switchBuild = g.Installed != nil // fetch the other build now
+		}
 		if body.Shelf != nil && (*body.Shelf == "games" || *body.Shelf == "programs" || *body.Shelf == "") {
 			g.Shelf = *body.Shelf
 		}
 		a.saveLocked()
 		a.mu.Unlock()
+		if switchBuild {
+			a.enqueue(id, false)
+		}
 		ok()
 	case "add":
 		nid, err := a.addLocal(r)
