@@ -1,6 +1,14 @@
 {
- "build": 10007,
- "version": "1.0.7",
- "notes": "Bigger, livelier city: four signature skyscrapers, 12 new named shopfronts lit at night, plazas with fountains, construction sites with turning tower cranes, rooftop water towers and sidewalk sheds. Much faster rendering (about 75-85% fewer triangles per frame) thanks to distance detail for trees, parked cars and small building details. While flying, left click fires the palm blaster (hold for rapid fire) and holding right click charges a new chest blast beam; sling lines are off while flying. New weapon effects: muzzle flashes, bolt streaks, glowing impact marks, embers, a charging hum and a shockwave.",
- "web": { "file": "slinger-1.0.7.zip", "sha256": "dc08c45c811f04915af32ec06dac131bd464af59f4ac74e83e63db60e5a03f4d" }
+ "build": 10008,
+ "version": "1.0.8",
+ "notes": "Slinger now runs as a Windows program from the launcher instead of in the browser (faster, full GPU, its own window; F11 for full screen). Smoother rendering: the hero is drawn with far fewer draw calls, every shader is prepared while the menu loads so new effects no longer cause a hitch, and distant orbs are simpler.",
+ "web": {
+  "file": "slinger-1.0.8.zip",
+  "sha256": "5e9d8898c62420e83a74d8259801f543ff011a41c9ba771ea8feb1681b3794d3"
+ },
+ "windows": {
+  "file": "Slinger-1.0.8-windows.zip",
+  "sha256": "d4720e74d199e13915f80f1e57310472951f99b988e6e20ddd040abf76513d0b",
+  "exec": "Slinger/Slinger.exe"
+ }
 }
