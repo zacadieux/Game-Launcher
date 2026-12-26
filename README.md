@@ -10,6 +10,16 @@ Behind the scenes the package, program and data folder keep the name `cadieux-ga
 
 Games install for your user only (no admin password): `~/.local/share/cadieux-games` on Linux, `%LOCALAPPDATA%\CadieuxGames` on Windows.
 
+
+## Download links
+
+These always give the newest version, so they're safe to put on a website:
+
+- Windows installer: https://github.com/zacadieux/Game-Launcher/raw/main/update/CadieuxCreations-Setup-latest.exe
+- Ubuntu: https://github.com/zacadieux/Game-Launcher/raw/main/update/cadieux-creations-latest_amd64.deb
+- Windows portable: https://github.com/zacadieux/Game-Launcher/raw/main/update/CadieuxCreations-latest-windows.zip
+
+Links with a version number in the file name stop working when the next version is released.
 ## What it does
 
 - Installs, updates and plays every game in `catalog.json`, plus any browser game or program you add yourself (drag a file onto the window).

@@ -48,6 +48,10 @@ printf 'Cadieux Creations %s for Windows (64-bit)\r\n\r\nThe easiest way to inst
 [ -d "$G/update" ] || exit 0
 rm -f $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip $G/update/CadieuxCreations-Setup-*.exe
 cp build/cadieux-games_${V}_amd64.deb build/CadieuxGames-${V}-windows.zip build/CadieuxCreations-Setup-${V}.exe $G/update/
+# the same files under names that never change, for download links (website, README)
+cp build/cadieux-games_${V}_amd64.deb $G/update/cadieux-creations-latest_amd64.deb
+cp build/CadieuxCreations-Setup-${V}.exe $G/update/CadieuxCreations-Setup-latest.exe
+cp build/CadieuxGames-${V}-windows.zip $G/update/CadieuxCreations-latest-windows.zip
 S=$(sha256sum build/CadieuxCreations-Setup-${V}.exe|cut -d' ' -f1)
 D=$(sha256sum build/cadieux-games_${V}_amd64.deb|cut -d' ' -f1); Z=$(sha256sum build/CadieuxGames-${V}-windows.zip|cut -d' ' -f1)
 cat > $G/update/latest.json <<EOF
