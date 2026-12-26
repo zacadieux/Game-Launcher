@@ -46,7 +46,9 @@ GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui -s -w" -o $W/CadieuxG
 printf 'Cadieux Creations %s for Windows (64-bit)\r\n\r\nThe easiest way to install is CadieuxCreations-Setup.exe from github.com/zacadieux/Game-Launcher (update folder).\r\nThis zip is the portable version: run CadieuxGames.exe. Nothing to install: it adds itself to the Start menu as Cadieux Creations the first time, and games and settings go in %%LOCALAPPDATA%%\\CadieuxGames.\r\nIt opens in Microsoft Edge app mode, which every Windows 10/11 PC has.\r\nIf SmartScreen says it does not recognise the app, choose "More info" and "Run anyway".\r\nLater versions update themselves from inside the launcher.\r\n' $V > $W/README.txt
 (cd build/win && zip -qr ../CadieuxGames-${V}-windows.zip CadieuxGames)
 [ -d "$G/update" ] || exit 0
-rm -f $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip $G/update/CadieuxCreations-Setup-*.exe
+for f in $G/update/cadieux-games_*_amd64.deb $G/update/CadieuxGames-*-windows.zip $G/update/CadieuxCreations-Setup-[0-9]*.exe; do
+  case "$f" in *1.10.0*) ;; *) rm -f "$f" ;; esac  # 1.10.0 stays while cadicarp.com links to it
+done
 cp build/cadieux-games_${V}_amd64.deb build/CadieuxGames-${V}-windows.zip build/CadieuxCreations-Setup-${V}.exe $G/update/
 # the same files under names that never change, for download links (website, README)
 cp build/cadieux-games_${V}_amd64.deb $G/update/cadieux-creations-latest_amd64.deb
