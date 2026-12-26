@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -272,7 +273,14 @@ func (a *App) runLauncherUpdate(ctx context.Context) error {
 	switch {
 	case platform == "linux" && strings.HasSuffix(low, ".deb"):
 		if pk, err := exec.LookPath("pkexec"); err == nil {
-			out, err := exec.Command(pk, "dpkg", "-i", file).CombinedOutput()
+			// apt-get also installs anything new the launcher needs (like the
+			// library for its own window); plain dpkg is the fallback.
+			abs, _ := filepath.Abs(file)
+			out, err := exec.Command(pk, "apt-get", "install", "-y", "--allow-downgrades", abs).CombinedOutput()
+			if err != nil {
+				log.Printf("pkexec apt-get: %v %s", err, out)
+				out, err = exec.Command(pk, "dpkg", "-i", abs).CombinedOutput()
+			}
 			if err == nil {
 				_ = os.Remove(file)
 				a.restartSoon("/usr/bin/cadieux-games")
@@ -362,5 +370,28 @@ func syncUninstallEntry() {
 func cleanupAfterSelfUpdate() {
 	if self, err := os.Executable(); err == nil {
 		_ = os.Remove(self + ".old")
+	}
+}
+
+// systemNotify shows a desktop notification. The launcher's own window can't
+// show web notifications, so the launcher asks the system to.
+func systemNotify(title, text string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		q := func(v string) string { return "'" + strings.ReplaceAll(v, "'", "''") + "'" }
+		ps := `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ` +
+			`$n = New-Object System.Windows.Forms.NotifyIcon; ` +
+			`$n.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Get-Process -Id ` + strconv.Itoa(os.Getpid()) + `).Path); ` +
+			`$n.Visible = $true; $n.ShowBalloonTip(6000, ` + q(title) + `, ` + q(text) + `, 'None'); Start-Sleep -Seconds 7; $n.Dispose()`
+		cmd = exec.Command("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps)
+	case "linux":
+		cmd = exec.Command("notify-send", "--app-name="+title, "--icon=cadieux-games", title, text)
+	default:
+		return
+	}
+	hideConsole(cmd)
+	if cmd.Start() == nil {
+		go cmd.Wait()
 	}
 }

@@ -198,6 +198,7 @@ func (a *App) stateJSON(since int) map[string]any {
 		"events":          evs,
 		"eventSeq":        a.eventSeq,
 		"canStartOnLogin": platform == "linux" || platform == "windows",
+		"nativeWindow":    nativeWindowAvailable,
 	}
 }
 
@@ -393,6 +394,13 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"id": nid})
+	case "notify":
+		var body struct{ Text string }
+		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
+		if body.Text != "" {
+			go systemNotify(appName, body.Text)
+		}
+		ok()
 	case "open":
 		var body struct{ URL string }
 		_ = json.NewDecoder(r.Body).Decode(&body)

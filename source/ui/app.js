@@ -1,5 +1,8 @@
 (() => {
   const hashToken = location.hash.slice(1);
+  // Opened in the launcher's own window rather than a browser
+  if (new URLSearchParams(location.search).get('w') === 'app') sessionStorage.setItem('w', 'app');
+  const IN_APP_WINDOW = sessionStorage.getItem('w') === 'app';
   if (hashToken) {
     sessionStorage.setItem('t', hashToken);
     history.replaceState(null, '', location.pathname);
@@ -482,7 +485,9 @@
     for (const e of evs || []) {
       if (eventSeq < 0) continue; // don't replay old news when the window opens
       toast(e.text);
-      if (state.settings.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      if (state.settings.notify && document.hidden && IN_APP_WINDOW) {
+        api('notify', '', { text: e.text }).catch(() => {});
+      } else if (state.settings.notify && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
         try { new Notification('Cadieux Creations', { body: e.text, icon: 'icon.svg' }); } catch {}
       }
     }
@@ -853,20 +858,22 @@
     $('#setKeep').checked = !!s.keepRunning;
     $('#setLogin').checked = !!s.startOnLogin;
     $('#setNotify').checked = !!s.notify;
+    $('#setBrowser').checked = !!s.openInBrowser;
+    $('#setBrowserRow').hidden = !state?.nativeWindow;
     $('#setLoginRow').hidden = !state?.canStartOnLogin;
     renderInstalledList();
     $('#aboutText').textContent = state ? `Cadieux Creations ${state.version} for ${state.platform}. Keyboard: / to search, arrow keys to move, Enter to play.` : '';
     $('#settingsDlg').showModal();
   };
   async function saveSettings(e) {
-    const s = { autoUpdate: $('#setAuto').checked, keepRunning: $('#setKeep').checked, startOnLogin: $('#setLogin').checked, notify: $('#setNotify').checked };
-    if (e?.target?.id === 'setNotify' && s.notify && 'Notification' in window && Notification.permission === 'default') {
+    const s = { autoUpdate: $('#setAuto').checked, keepRunning: $('#setKeep').checked, startOnLogin: $('#setLogin').checked, notify: $('#setNotify').checked, openInBrowser: $('#setBrowser').checked };
+    if (e?.target?.id === 'setNotify' && s.notify && !IN_APP_WINDOW && 'Notification' in window && Notification.permission === 'default') {
       try { await Notification.requestPermission(); } catch {}
     }
     try { await api('settings', '', s); poll(); }
     catch (err) { toast(err.message); if (e?.target) e.target.checked = !e.target.checked; }
   }
-  ['#setAuto', '#setKeep', '#setLogin', '#setNotify'].forEach((id) => $(id).addEventListener('change', saveSettings));
+  ['#setAuto', '#setKeep', '#setLogin', '#setNotify', '#setBrowser'].forEach((id) => $(id).addEventListener('change', saveSettings));
   function renderInstalledList() {
     const list = (state?.games || []).filter((g) => g.installed && g.kind !== 'app').sort((a, b) => b.sizeBytes - a.sizeBytes);
     $('#installedList').innerHTML = list.length

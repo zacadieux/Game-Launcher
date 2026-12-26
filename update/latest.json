@@ -1,7 +1,7 @@
 {
- "version": "1.12.0",
- "notes": "Games that come as both a desktop app and a browser game now run as the desktop app by default, with a Play in option in each game's Options to switch to the browser. On Ubuntu, Slinger's desktop app installs like a normal Ubuntu package (asks for your password when it installs or updates).",
- "linux": { "file": "cadieux-games_1.12.0_amd64.deb", "sha256": "1b3fea5737ec167941b978dd394892fd23625f2e03622b369bcee1e2ec66341e" },
- "windows": { "file": "CadieuxGames-1.12.0-windows.zip", "sha256": "5afd3ce8879e1e8e45f5927edfdc13278ac99b434a8ef928ed6556bece31e022" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.12.0.exe", "sha256": "4488c20ab1816aca2b45ef6c7b8372a7bd465ab9246d37f00fe627e9a9b610fb" }
+ "version": "1.13.0",
+ "notes": "Cadieux Creations now opens in its own program window instead of a browser window. If you'd rather use a browser, turn on Open in my web browser in Settings",
+ "linux": { "file": "cadieux-games_1.13.0_amd64.deb", "sha256": "8ab0316755999a5e64f7ce75d4d7161baa38b4c7bd271c139707376c13774857" },
+ "windows": { "file": "CadieuxGames-1.13.0-windows.zip", "sha256": "5e2fc0fbdae6c756d116e583f2664af340c621d67dc220a7d667acdbf53527a9" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.13.0.exe", "sha256": "dcafa274f51dfc6e5aa5f00bb116c7ac627a2a7faa0148cdc927b678419eddba" }
 }

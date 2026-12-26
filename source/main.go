@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.12.0"
+const Version = "1.13.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -161,6 +161,8 @@ type Settings struct {
 	KeepRunning  bool `json:"keepRunning"`
 	StartOnLogin bool `json:"startOnLogin"`
 	Notify       bool `json:"notify"`
+	// OpenInBrowser opens the launcher in a browser window instead of its own window.
+	OpenInBrowser bool `json:"openInBrowser"`
 }
 
 type Store struct {
@@ -418,7 +420,7 @@ func main() {
 				resp.Body.Close()
 				if resp.StatusCode == 200 {
 					if !*background {
-						openWindow(dd, fmt.Sprintf("http://127.0.0.1:%d/#%s", ii.Port, ii.Token), false)
+						showLauncher(dd, fmt.Sprintf("http://127.0.0.1:%d/#%s", ii.Port, ii.Token), readSettings(dd).OpenInBrowser, nil)
 					}
 					return
 				}
@@ -522,9 +524,42 @@ func main() {
 		}
 	}()
 
-	if !a.background {
-		openWindow(dd, a.baseURL+"/#"+a.token, false)
-	}
 	log.Printf(appName+" %s on %s (data in %s, background=%v)", Version, a.baseURL, dd, a.background)
-	log.Fatal(http.Serve(ln, mux))
+	go func() { log.Fatal(http.Serve(ln, mux)) }()
+	if !a.background {
+		a.mu.Lock()
+		inBrowser := a.store.Settings.OpenInBrowser
+		a.mu.Unlock()
+		showLauncher(dd, a.baseURL+"/#"+a.token, inBrowser, func() {
+			// Window closed: let the idle check quit soon if nothing else is going on.
+			a.mu.Lock()
+			a.lastPing = time.Now().Add(-35 * time.Second)
+			a.mu.Unlock()
+		})
+	}
+	select {}
+}
+
+// showLauncher opens the launcher's UI: in its own window unless the player
+// chose a browser window in Settings (or the computer can't show one). With
+// its own window it returns when the window is closed, then calls closed.
+func showLauncher(dataDir, u string, inBrowser bool, closed func()) {
+	// "?w=app" tells the page it's in the launcher's own window.
+	if !inBrowser && os.Getenv("CADIEUX_GAMES_NO_WINDOW") == "" && runNativeWindow(dataDir, strings.Replace(u, "/#", "/?w=app#", 1)) {
+		log.Println("window closed")
+		if closed != nil {
+			closed()
+		}
+		return
+	}
+	openWindow(dataDir, u, false)
+}
+
+// readSettings reads the saved settings without loading the whole launcher.
+func readSettings(dataDir string) Settings {
+	var st Store
+	if b, err := os.ReadFile(filepath.Join(dataDir, "library.json")); err == nil {
+		_ = json.Unmarshal(b, &st)
+	}
+	return st.Settings
 }
