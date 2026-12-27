@@ -60,7 +60,7 @@ func (a *App) saveInfo(id string) saveInfo {
 func (a *App) handleSaves(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/__saves/")
 	if !idRe.MatchString(id) || !a.fromGame(r, id, false) {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	dir := a.savesDir()
@@ -99,7 +99,7 @@ func (a *App) handleSaves(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(204)
 	default:
-		http.Error(w, "method", 405)
+		http.Error(w, "method", http.StatusMethodNotAllowed)
 	}
 }
 

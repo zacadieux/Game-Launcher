@@ -155,7 +155,7 @@ func (a *App) refresh() {
 	a.mu.Unlock()
 	go a.checkWSL(false)
 	for _, id := range toUpdate {
-		a.enqueue(id, false)
+		a.enqueue(id)
 	}
 }
 
@@ -217,8 +217,9 @@ func pickFileFor(f *Feed, pref string) (*FeedFile, string) {
 	case "linux":
 		native = f.Linux
 		if (native == nil || (native.File == "" && native.URL == "")) && f.LinuxSystem != nil {
-			native = f.LinuxSystem
-			native.Install = "system"
+			c := *f.LinuxSystem // a copy: the feed itself is shared
+			c.Install = "system"
+			native = &c
 		}
 	case "windows":
 		native = f.Windows

@@ -65,7 +65,7 @@ const sessionJS = `(() => {
 
 // busyLocked reports whether a game is open right now, native or browser.
 func (a *App) busyLocked(id string) bool {
-	return a.running[id] != nil || a.web[id] != nil
+	return a.running[id] != nil || a.web[id] != nil || a.launching[id]
 }
 
 func (a *App) serveSessionJS(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +82,7 @@ func (a *App) handleBeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !a.fromGame(r, id, true) { // other websites can't add play time
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	end := r.URL.Query().Get("end") != ""
@@ -146,7 +146,7 @@ func (a *App) sweepWebLocked() {
 // updateAfterCloseLocked starts an update that was held back while the game was open.
 func (a *App) updateAfterCloseLocked(id string) {
 	if a.wantsAutoUpdateLocked(id) && a.updateAvailableLocked(id) && a.jobs[id] == nil {
-		go a.enqueue(id, false)
+		go a.enqueue(id)
 	}
 }
 

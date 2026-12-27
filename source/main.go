@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.14.0"
+const Version = "1.15.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -188,6 +188,8 @@ type Job struct {
 
 type App struct {
 	sizeCache  map[string]sizeHit // local game sizes (see localSize)
+	launching  map[string]bool    // programs being started (see play)
+	webOpened  map[string]time.Time
 	mu         sync.Mutex
 	dataDir    string
 	gamesDir   string
@@ -301,6 +303,14 @@ func (a *App) load() {
 			}
 		}
 	}
+	// finish deleting anything a previous run was removing when it closed
+	if left, _ := filepath.Glob(filepath.Join(a.gamesDir, "*.removing-*")); len(left) > 0 {
+		go func() {
+			for _, p := range left {
+				_ = os.RemoveAll(p)
+			}
+		}()
+	}
 	// sizes for games installed by v1.0
 	for id, g := range a.store.Games {
 		if g.Installed != nil && g.SizeBytes == 0 {
@@ -313,8 +323,12 @@ func (a *App) load() {
 func (a *App) saveLocked() {
 	b, _ := json.MarshalIndent(a.store, "", "  ")
 	tmp := a.storePath() + ".tmp"
-	if os.WriteFile(tmp, b, 0o644) == nil {
-		_ = os.Rename(tmp, a.storePath())
+	err := os.WriteFile(tmp, b, 0o644)
+	if err == nil {
+		err = os.Rename(tmp, a.storePath())
+	}
+	if err != nil {
+		log.Printf("saving library: %v", err)
 	}
 }
 
@@ -438,6 +452,8 @@ func main() {
 		wake:       make(chan struct{}, 1),
 		running:    map[string]*exec.Cmd{},
 		startedAt:  map[string]time.Time{},
+		launching:  map[string]bool{},
+		webOpened:  map[string]time.Time{},
 		stopped:    map[string]bool{},
 		web:        map[string]*webSession{},
 		token:      persistentToken(dd),

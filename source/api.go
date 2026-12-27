@@ -220,7 +220,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	// a custom header can't be sent cross-site without a CORS preflight,
 	// which this server never approves, so web pages can't drive the launcher.
 	if r.Header.Get("X-Launcher-Token") != a.token {
-		http.Error(w, "forbidden", 403)
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	a.mu.Lock()
@@ -238,7 +238,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if action != "state" && r.Method != "POST" {
-		http.Error(w, "method", 405)
+		http.Error(w, "method", http.StatusMethodNotAllowed)
 		return
 	}
 	ok := func() { writeJSON(w, map[string]bool{"ok": true}) }
@@ -258,7 +258,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		a.refresh()
 		writeJSON(w, a.stateJSON(1<<30))
 	case "install", "repair":
-		a.enqueue(id, action == "repair")
+		a.enqueue(id)
 		ok()
 	case "pause":
 		a.pause(id)
@@ -270,7 +270,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		a.cancelJob(id)
 		ok()
 	case "launcher-update":
-		a.enqueue(launcherJob, false)
+		a.enqueue(launcherJob)
 		ok()
 	case "launcher-cancel":
 		a.cancelJob(launcherJob)
@@ -297,6 +297,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		ok()
 	case "folder":
+		a.mu.Lock()
 		p := a.gamesDir
 		if id != "" {
 			if lg, i := a.localGame(id); i >= 0 && lg.Kind == "native" {
@@ -310,6 +311,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 				p = filepath.Join(a.gamesDir, id)
 			}
 		}
+		a.mu.Unlock()
 		_ = os.MkdirAll(p, 0o755)
 		openPath(p)
 		ok()
@@ -322,14 +324,14 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		openPath(p)
 		ok()
 	case "settings":
-		var s Settings
+		a.mu.Lock()
+		prev := a.store.Settings
+		a.mu.Unlock()
+		s := prev // settings left out of the request stay as they are
 		if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
 			writeErr(w, err)
 			return
 		}
-		a.mu.Lock()
-		prev := a.store.Settings
-		a.mu.Unlock()
 		if s.StartOnLogin != prev.StartOnLogin {
 			if err := setStartOnLogin(s.StartOnLogin); err != nil {
 				writeErr(w, err)
@@ -385,7 +387,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		a.saveLocked()
 		a.mu.Unlock()
 		if switchBuild {
-			a.enqueue(id, false)
+			a.enqueue(id)
 		}
 		ok()
 	case "add":
@@ -469,16 +471,20 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
+var (
+	slugRe   = regexp.MustCompile(`[^a-z0-9]+`)
+	accentRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+)
 
 func (a *App) addLocal(r *http.Request) (string, error) {
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
 		return "", err
 	}
+	defer r.MultipartForm.RemoveAll() // big uploads are spooled to temp files
 	title := strings.TrimSpace(r.FormValue("title"))
 	exePath := strings.TrimSpace(strings.Trim(strings.TrimSpace(r.FormValue("path")), `"'`))
 	accent := r.FormValue("accent")
-	if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(accent) {
+	if !accentRe.MatchString(accent) {
 		accent = "#d4a63a"
 	}
 	slugSrc := title

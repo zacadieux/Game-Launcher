@@ -173,7 +173,7 @@
       if (g.url) return { main: { label: 'Open online', act: 'play', cls: 'primary play' }, side: [], line: "Not installed on this computer, so this opens the online version." };
       const here = state.platform.toLowerCase();
       const names = { linux: 'Ubuntu', windows: 'Windows', mac: 'Mac' };
-      const made = (g.appPlatforms || []).map((p) => names[p] || p);
+      const made = (g.appPlatforms || []).map((p) => esc(names[p] || p));
       const line = made.length && !(g.appPlatforms || []).includes(here)
         ? `Made for ${made.join(' and ')}, so it isn't available on ${state.platform} yet.`
         : `Not installed on this computer. Once it's installed, it shows up here to open.`;

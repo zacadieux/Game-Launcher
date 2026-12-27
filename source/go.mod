@@ -2,6 +2,7 @@ module cadieux-games
 
 go 1.24.7
 
+// golang.org/x/sys from its GitHub mirror (the build machine can only reach GitHub)
 replace golang.org/x/sys => github.com/golang/sys v0.30.0
 
 require (

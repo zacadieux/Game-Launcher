@@ -53,7 +53,7 @@ func newRequest(ctx context.Context, u string) (*http.Request, error) {
 // ---------- queue ----------
 
 // enqueue adds a download. One download runs at a time so each finishes fast.
-func (a *App) enqueue(id string, _ bool) {
+func (a *App) enqueue(id string) {
 	a.mu.Lock()
 	if cg, ok := a.catGame(id); ok && cg.Kind == "app" {
 		a.mu.Unlock()
@@ -276,25 +276,29 @@ func (a *App) installGame(ctx context.Context, id string) error {
 	size := dirSize(stage)
 
 	a.mu.Lock()
-	if a.busyLocked(id) {
-		a.mu.Unlock()
+	busy := a.busyLocked(id)
+	a.mu.Unlock()
+	if busy {
 		_ = os.RemoveAll(stage)
 		return errors.New("close the game first, then update")
 	}
+	// Swap the folders without holding the lock: renames can wait on a virus
+	// scanner for seconds. The game can't start meanwhile (play refuses while
+	// it's Installing).
 	old := dest + ".old"
 	_ = os.RemoveAll(old)
 	if _, err := os.Stat(dest); err == nil {
 		if err := renameRetry(dest, old); err != nil {
-			a.mu.Unlock()
 			_ = os.RemoveAll(stage)
 			return err
 		}
 	}
 	if err := renameRetry(stage, dest); err != nil {
 		_ = os.Rename(old, dest)
-		a.mu.Unlock()
+		_ = os.RemoveAll(stage)
 		return err
 	}
+	a.mu.Lock()
 	g := a.gs(id)
 	g.Installed = inst
 	g.SizeBytes = size
@@ -381,8 +385,8 @@ func (a *App) installSystemDeb(id string, cg CatGame, f *Feed, ff *FeedFile, fil
 	}
 	a.saveLocked()
 	a.mu.Unlock()
-	_ = os.RemoveAll(filepath.Join(a.gamesDir, id)) // an earlier browser or unpacked copy
-	a.removeShortcut(id, cg.Title)                  // the package brings its own menu entry
+	_ = trash(filepath.Join(a.gamesDir, id)) // an earlier browser or unpacked copy
+	a.removeShortcut(id, cg.Title)           // the package brings its own menu entry
 	return nil
 }
 
@@ -656,7 +660,9 @@ func unzip(file, dest string) error {
 		}
 		_, err = io.Copy(w, rc)
 		rc.Close()
-		w.Close()
+		if cerr := w.Close(); err == nil {
+			err = cerr // a full disk can show up only here
+		}
 		if err != nil {
 			return err
 		}
@@ -697,7 +703,9 @@ func untargz(file, dest string) error {
 				return err
 			}
 			_, err = io.Copy(w, tr)
-			w.Close()
+			if cerr := w.Close(); err == nil {
+				err = cerr
+			}
 			if err != nil {
 				return err
 			}
@@ -808,6 +816,20 @@ func findEntry(root, want string) (string, error) {
 	return best, nil
 }
 
+// trash moves a folder out of the way at once and deletes it in the
+// background, so removing a big game doesn't hold everything else up.
+func trash(dir string) error {
+	if _, err := os.Stat(dir); err != nil {
+		return nil
+	}
+	tmp := fmt.Sprintf("%s.removing-%d", dir, time.Now().UnixNano())
+	if err := renameRetry(dir, tmp); err != nil {
+		return err
+	}
+	go os.RemoveAll(tmp)
+	return nil
+}
+
 func (a *App) uninstall(id string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -826,7 +848,7 @@ func (a *App) uninstall(id string) error {
 	if lg, i := a.localGame(id); i >= 0 {
 		a.store.Local = append(a.store.Local[:i], a.store.Local[i+1:]...)
 		if lg.Kind == "web" {
-			_ = os.RemoveAll(filepath.Join(a.gamesDir, id))
+			_ = trash(filepath.Join(a.gamesDir, id))
 		}
 		delete(a.store.Games, id)
 		a.saveLocked()
@@ -841,7 +863,7 @@ func (a *App) uninstall(id string) error {
 			return err
 		}
 	}
-	if err := os.RemoveAll(filepath.Join(a.gamesDir, id)); err != nil {
+	if err := trash(filepath.Join(a.gamesDir, id)); err != nil {
 		return err
 	}
 	if g := a.store.Games[id]; g != nil {

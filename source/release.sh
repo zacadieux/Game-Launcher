@@ -70,5 +70,5 @@ cat > $G/update/latest.json <<EOF
  "windowsSetup": { "file": "CadieuxCreations-Setup-${V}.exe", "sha256": "$S" }
 }
 EOF
-mkdir -p $G/source && cp *.go go.mod catalog.json release.sh $G/source/ && rm -rf $G/source/ui $G/source/winres && cp -r ui winres $G/source/ && rm -f $G/source/winres/app.rc
+mkdir -p $G/source && rm -f $G/source/*.go && cp *.go go.mod go.sum catalog.json release.sh $G/source/ && rm -rf $G/source/ui $G/source/winres && cp -r ui winres $G/source/ && rm -f $G/source/winres/app.rc
 echo "Released $V"

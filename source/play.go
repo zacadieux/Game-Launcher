@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,7 +47,7 @@ func (a *App) logPath(id string) string { return filepath.Join(a.dataDir, "logs"
 
 func (a *App) play(id string) error {
 	a.mu.Lock()
-	if a.running[id] != nil {
+	if a.running[id] != nil || a.launching[id] {
 		a.mu.Unlock()
 		return errors.New("already running")
 	}
@@ -67,9 +68,7 @@ func (a *App) play(id string) error {
 				a.mu.Unlock()
 				return errors.New("it isn't installed on this computer")
 			}
-			g.LastPlayed = time.Now().Unix()
-			g.Launches++
-			a.saveLocked()
+			a.countLaunchLocked(g)
 			a.mu.Unlock()
 			openWindow(a.dataDir, cg.URL, true) // the online version
 			return nil
@@ -102,15 +101,31 @@ func (a *App) play(id string) error {
 	if cg, ok := a.catGame(id); ok && cg.Kind == "app" && len(cg.LaunchArgs) > 0 {
 		args = append(append([]string(nil), cg.LaunchArgs...), args...)
 	}
-	g.LastPlayed = time.Now().Unix()
-	g.Launches++
-	a.saveLocked()
-	a.mu.Unlock()
-
 	if webURL != "" {
+		// two copies of a browser game would overwrite each other's saves
+		if s := a.web[id]; (s != nil && time.Since(s.last) < 30*time.Second) || time.Since(a.webOpened[id]) < 8*time.Second {
+			a.mu.Unlock()
+			return errors.New("it's already open")
+		}
+		a.webOpened[id] = time.Now()
+		a.countLaunchLocked(g)
+		a.mu.Unlock()
 		openWindow(a.dataDir, webURL, true)
 		return nil
 	}
+	// a second click while it starts mustn't start it twice
+	a.launching[id] = true
+	a.mu.Unlock()
+	started := false
+	defer func() {
+		a.mu.Lock()
+		delete(a.launching, id)
+		if started {
+			a.countLaunchLocked(a.gs(id))
+		}
+		a.mu.Unlock()
+	}()
+
 	if viaWSL == "" {
 		if _, err := os.Stat(exe); err != nil {
 			return errors.New("the game's files are missing; use Repair in Options")
@@ -121,6 +136,7 @@ func (a *App) play(id string) error {
 		switch strings.ToLower(filepath.Ext(exe)) {
 		case ".lnk", ".url":
 			openPath(exe)
+			started = true
 			return nil
 		}
 	}
@@ -148,6 +164,7 @@ func (a *App) play(id string) error {
 		}
 		return fmt.Errorf("couldn't start the game: %v", err)
 	}
+	started = true
 	a.mu.Lock()
 	a.running[id] = cmd
 	a.startedAt[id] = time.Now()
@@ -186,13 +203,26 @@ func (a *App) play(id string) error {
 	return nil
 }
 
+func (a *App) countLaunchLocked(g *GameState) {
+	g.LastPlayed = time.Now().Unix()
+	g.Launches++
+	a.saveLocked()
+}
+
+// tailFile returns the last lines of a log, reading only its end: a chatty
+// game's log can be very large.
 func tailFile(p string, lines int) string {
-	b, err := os.ReadFile(p)
+	f, err := os.Open(p)
 	if err != nil {
 		return ""
 	}
-	if len(b) > 64<<10 {
-		b = b[len(b)-64<<10:]
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > 64<<10 {
+		_, _ = f.Seek(-64<<10, io.SeekEnd)
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	if err != nil {
+		return ""
 	}
 	ls := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
 	var keep []string
