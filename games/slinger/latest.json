@@ -1,19 +1,19 @@
 {
- "build": 10008,
- "version": "1.0.8",
- "notes": "Slinger now runs as a desktop app from the launcher instead of in the browser: a Windows program on Windows, and on Ubuntu a normal Ubuntu package (the launcher asks for your password to install it; needs launcher 1.12). You can still pick the browser version under Options > Play in. Smoother rendering: the hero is drawn with far fewer draw calls, every shader is prepared while the menu loads so new effects no longer cause a hitch, and distant orbs are simpler.",
+ "build": 10009,
+ "version": "1.0.9",
+ "notes": "Behind-the-scenes cleanup and fixes. Shaders are now prepared for the right target while the menu loads, so the menu is quicker and the palm blaster, chest beam, shockwaves and building interiors no longer cause a hitch the first time they appear. Less work for the browser's memory cleanup every frame, and old unused code removed.",
  "web": {
-  "file": "slinger-1.0.8.zip",
-  "sha256": "5e9d8898c62420e83a74d8259801f543ff011a41c9ba771ea8feb1681b3794d3"
+  "file": "slinger-1.0.9.zip",
+  "sha256": "6b1839c193c87d16087467493dd0091e96be7db14b9a78d2310ec35a9f3548e1"
  },
  "windows": {
-  "file": "Slinger-1.0.8-windows.zip",
-  "sha256": "d4720e74d199e13915f80f1e57310472951f99b988e6e20ddd040abf76513d0b",
+  "file": "Slinger-1.0.9-windows.zip",
+  "sha256": "45ec787fcf7b5b57214845ebb87db6a97192bfa142fced2b06d6988410155132",
   "exec": "Slinger/Slinger.exe"
  },
  "linuxSystem": {
-  "file": "slinger_1.0.8_amd64.deb",
-  "sha256": "0b6cc3e0f9e52de0215b4815a9d8138bda8a5ab84c498d98bdb85a736df37c2f",
+  "file": "slinger_1.0.9_amd64.deb",
+  "sha256": "ce29f35fc8b31aeee028bfb8f16c8e20aff0a11fec765a7450cde999fdb5764a",
   "exec": "/usr/bin/slinger"
  }
 }
