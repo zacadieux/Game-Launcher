@@ -34,13 +34,22 @@ var uninstallKeys = []string{
 	`HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall`,
 }
 
-// installedApps reads the list of installed programs, at most every 30 seconds.
+var regLoading bool
+
+// installedApps returns the list of installed programs without waiting: the
+// registry is read in the background (it can take seconds) at most every 30
+// seconds, so the launcher never freezes while Windows answers.
 func installedApps() []uninstallEntry {
 	regMu.Lock()
 	defer regMu.Unlock()
-	if regEntries != nil && time.Since(regAt) < 30*time.Second {
-		return regEntries
+	if (regEntries == nil || time.Since(regAt) > 30*time.Second) && !regLoading {
+		regLoading = true
+		go loadInstalledApps()
 	}
+	return regEntries
+}
+
+func loadInstalledApps() {
 	all := []uninstallEntry{}
 	for _, k := range uninstallKeys {
 		c := exec.Command("reg", "query", k, "/s")
@@ -49,8 +58,9 @@ func installedApps() []uninstallEntry {
 			all = append(all, parseUninstall(string(out))...)
 		}
 	}
-	regEntries, regAt = all, time.Now()
-	return all
+	regMu.Lock()
+	regEntries, regAt, regLoading = all, time.Now(), false
+	regMu.Unlock()
 }
 
 // parseUninstall turns `reg query ... /s` output into entries.

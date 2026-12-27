@@ -379,7 +379,7 @@
           <div class="pane" id="pane" role="tabpanel"></div>
         </div>`;
     }
-    document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    document.querySelectorAll('.tabs [data-tab]').forEach((b) => setAttr(b, 'aria-selected', b.dataset.tab === tab));
     const html = tab === 'changes' ? changesHTML(g) : tab === 'options' ? optionsHTML(g) : overviewHTML(g);
     if (html !== lastInfo) {
       // don't wipe out something the player is typing
@@ -434,33 +434,42 @@
 
   // ---------- top bar & banners ----------
 
+  // Change the page only where something actually changed: the window then
+  // has nothing to redraw between updates.
+  function setProp(el, k, v) {
+    if (!el) return;
+    if (k === 'innerHTML') { if (el._html !== v) { el._html = v; el.innerHTML = v; } return; } // the browser rewrites markup it reads back
+    if (el[k] !== v) el[k] = v;
+  }
+  function setAttr(el, k, v) { v = String(v); if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); }
+
   function renderBar() {
     const active = state.games.filter((g) => g.job && g.job.phase !== 'Failed' && g.job.phase !== 'Paused');
     const chip = $('#dlChip');
-    if (!active.length) { chip.hidden = true; }
+    if (!active.length) { setProp(chip, 'hidden', true); }
     else {
       const done = active.reduce((s, g) => s + (g.job.done || 0), 0);
       const total = active.reduce((s, g) => s + (g.job.total > 0 ? g.job.total : 0), 0);
       const pct = total ? Math.floor((done / total) * 100) : 0;
-      chip.hidden = false;
-      chip.innerHTML = `<span class="ring" style="--p:${pct}"></span>${active.length === 1 ? esc(active[0].title) : active.length + ' downloads'} ${pct}%`;
+      setProp(chip, 'hidden', false);
+      setProp(chip, 'innerHTML', `<span class="ring" style="--p:${pct}"></span>${active.length === 1 ? esc(active[0].title) : active.length + ' downloads'} ${pct}%`);
       chip.dataset.id = active[0].id;
     }
-    document.querySelectorAll('.seg [data-filter]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.filter === filter));
+    document.querySelectorAll('.seg [data-filter]').forEach((b) => setAttr(b, 'aria-pressed', b.dataset.filter === filter));
     const onShelf = (s) => state.games.filter((g) => (g.shelf || 'games') === s);
     const n = onShelf(shelf).filter((g) => g.updateAvailable).length;
-    $('.seg [data-filter="updates"]').textContent = n ? `Updates (${n})` : 'Updates';
+    setProp($('.seg [data-filter="updates"]'), 'textContent', n ? `Updates (${n})` : 'Updates');
     for (const s of ['games', 'programs']) {
       const b = document.querySelector(`.shelves [data-shelf="${s}"]`);
       const ups = onShelf(s).filter((g) => g.updateAvailable).length;
-      b.setAttribute('aria-selected', s === shelf);
-      b.querySelector('.count').textContent = onShelf(s).length;
+      setAttr(b, 'aria-selected', s === shelf);
+      setProp(b.querySelector('.count'), 'textContent', String(onShelf(s).length));
       b.classList.toggle('has-updates', ups > 0 && s !== shelf);
-      b.title = ups ? `${ups} update${ups > 1 ? 's' : ''} ready` : '';
+      setProp(b, 'title', ups ? `${ups} update${ups > 1 ? 's' : ''} ready` : '');
     }
-    $('#search').placeholder = `Search ${noun()}s`;
-    $('#search').setAttribute('aria-label', `Search ${noun()}s`);
-    $('#addBtn').textContent = `Add a ${noun()}`;
+    setProp($('#search'), 'placeholder', `Search ${noun()}s`);
+    setAttr($('#search'), 'aria-label', `Search ${noun()}s`);
+    setProp($('#addBtn'), 'textContent', `Add a ${noun()}`);
   }
 
   function renderBanners() {
@@ -501,7 +510,19 @@
     renderShelf();
   }
 
-  async function poll() {
+  // Check often only while something is happening; ease off when idle, and
+  // more when the window is hidden (say, while you're playing a game).
+  let polling = null, pollTimer = 0;
+  const busy = () => !!state && (state.games.some((g) => g.job) || !!state.launcherUpdate?.job);
+  function poll() {
+    // callers wanting fresh state share one request instead of stacking them
+    return polling || (polling = pollOnce().finally(() => {
+      polling = null;
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(poll, document.hidden ? 5000 : busy() ? 700 : 2000);
+    }));
+  }
+  async function pollOnce() {
     try {
       const s = await api('state');
       state = s;
@@ -893,6 +914,7 @@
 
   $('#openGames').onclick = () => api('folder').catch((err) => toast(err.message));
 
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  window.addEventListener('focus', () => poll());
   poll();
-  setInterval(poll, 700);
 })();

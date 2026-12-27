@@ -449,6 +449,7 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
 	part := dst + ".part"
 	var lastErr error
+	var streamSum string // checksum worked out while downloading, when the file came in one go
 	for attempt := 0; attempt < 4; attempt++ {
 		if attempt > 0 {
 			select {
@@ -457,7 +458,11 @@ func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
 			case <-time.After(time.Duration(attempt*2) * time.Second):
 			}
 		}
-		lastErr = a.downloadOnce(ctx, id, src, part)
+		var got string
+		got, lastErr = a.downloadOnce(ctx, id, src, part)
+		if lastErr == nil {
+			streamSum = got
+		}
 		if lastErr == nil {
 			break
 		}
@@ -474,9 +479,12 @@ func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
 		return fmt.Errorf("download failed: %v", lastErr)
 	}
 	if sum != "" {
-		got, err := fileSHA256(part)
-		if err != nil {
-			return err
+		got := streamSum
+		if got == "" { // resumed download: check the whole file
+			var err error
+			if got, err = fileSHA256(part); err != nil {
+				return err
+			}
 		}
 		if !strings.EqualFold(got, strings.TrimSpace(sum)) {
 			_ = os.Remove(part)
@@ -492,14 +500,15 @@ func (e httpErr) Error() string {
 	return fmt.Sprintf("server said %d %s", e.code, http.StatusText(e.code))
 }
 
-func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
+// downloadOnce returns the file's SHA-256 when it downloaded the whole file.
+func (a *App) downloadOnce(ctx context.Context, id, src, part string) (string, error) {
 	var off int64
 	if st, err := os.Stat(part); err == nil {
 		off = st.Size()
 	}
 	req, err := newRequest(ctx, src)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if off > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", off))
@@ -507,7 +516,7 @@ func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
 	client := &http.Client{Transport: a.client.Transport} // no overall timeout for big files
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer resp.Body.Close()
 	flags := os.O_CREATE | os.O_WRONLY
@@ -518,9 +527,9 @@ func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
 		flags |= os.O_TRUNC
 		off = 0
 	case 416:
-		return nil // already have all of it
+		return "", nil // already have all of it
 	default:
-		return httpErr{resp.StatusCode}
+		return "", httpErr{resp.StatusCode}
 	}
 	total := int64(-1)
 	if resp.ContentLength >= 0 {
@@ -533,10 +542,16 @@ func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
 	a.mu.Unlock()
 	out, err := os.OpenFile(part, flags, 0o644)
 	if err != nil {
-		return err
+		return "", err
 	}
 	pw := &progressWriter{a: a, id: id, n: off, lastN: off, t: time.Now()}
-	_, err = io.Copy(io.MultiWriter(out, pw), resp.Body)
+	h := sha256.New()
+	ws := []io.Writer{out, pw}
+	if off == 0 {
+		ws = append(ws, h)
+	}
+	// bigger chunks mean fewer disk writes for large games
+	_, err = io.CopyBuffer(io.MultiWriter(ws...), resp.Body, make([]byte, 1<<20))
 	cerr := out.Close()
 	a.mu.Lock()
 	if j := a.jobs[id]; j != nil {
@@ -544,12 +559,15 @@ func (a *App) downloadOnce(ctx context.Context, id, src, part string) error {
 	}
 	a.mu.Unlock()
 	if err != nil {
-		return err
+		return "", err
 	}
 	if total > 0 && pw.n < total {
-		return io.ErrUnexpectedEOF
+		return "", io.ErrUnexpectedEOF
 	}
-	return cerr
+	if cerr != nil || off != 0 {
+		return "", cerr
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func fileSHA256(p string) (string, error) {

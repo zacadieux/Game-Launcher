@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const Version = "1.13.0"
+const Version = "1.14.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -187,6 +187,7 @@ type Job struct {
 // ---------- app state ----------
 
 type App struct {
+	sizeCache  map[string]sizeHit // local game sizes (see localSize)
 	mu         sync.Mutex
 	dataDir    string
 	gamesDir   string
@@ -448,7 +449,10 @@ func main() {
 	_ = os.MkdirAll(filepath.Join(dd, "logs"), 0o755)
 	a.load()
 	if a.store.Settings.StartOnLogin {
-		_ = setStartOnLogin(true) // refresh the login entry (e.g. after a rename)
+		go setStartOnLogin(true) // refresh the login entry (e.g. after a rename), without holding up the window
+	}
+	if platform == "windows" {
+		installedApps() // start reading the installed-programs list now, so it's ready when the window asks
 	}
 
 	port := 0

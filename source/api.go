@@ -111,7 +111,7 @@ func (a *App) stateJSON(since int) map[string]any {
 			Genre: cg.Genre, Accent: cg.Accent, Art: cg.Art, Cover: cg.Cover}
 		v.Shelf = a.shelfFor(cg.ID, cg.Type)
 		if cg.Kind == "app" {
-			path := detectApp(cg)
+			path := detectAppCached(cg)
 			v.Kind, v.AppPath, v.URL = "app", path, cg.URL
 			for p := range cg.Detect {
 				v.AppPlatforms = append(v.AppPlatforms, p)
@@ -160,7 +160,7 @@ func (a *App) stateJSON(since int) map[string]any {
 		if lg.Kind == "native" {
 			v.Description = lg.Path
 		} else if v.SizeBytes == 0 {
-			v.SizeBytes = dirSize(filepath.Join(a.gamesDir, lg.ID))
+			v.SizeBytes = a.localSize(lg.ID)
 		}
 		total += v.SizeBytes
 		views = append(views, v)
@@ -254,6 +254,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		since, _ := strconv.Atoi(r.URL.Query().Get("since"))
 		writeJSON(w, a.stateJSON(since))
 	case "refresh":
+		forgetDetected()
 		a.refresh()
 		writeJSON(w, a.stateJSON(1<<30))
 	case "install", "repair":
@@ -440,6 +441,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		openPath(a.savesDir())
 		ok()
 	case "wsl-install":
+		defer forgetDetected()
 		if err := a.installDebInWSL(id, r); err != nil {
 			writeErr(w, err)
 			return
@@ -610,4 +612,23 @@ func (a *App) servePlay(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, p)
+}
+
+// localSize is the size of a game you added, measured once a minute at most
+// rather than walking its folder on every status check.
+func (a *App) localSize(id string) int64 {
+	if a.sizeCache == nil {
+		a.sizeCache = map[string]sizeHit{}
+	}
+	if h, ok := a.sizeCache[id]; ok && time.Since(h.at) < time.Minute {
+		return h.n
+	}
+	n := dirSize(filepath.Join(a.gamesDir, id))
+	a.sizeCache[id] = sizeHit{n, time.Now()}
+	return n
+}
+
+type sizeHit struct {
+	n  int64
+	at time.Time
 }

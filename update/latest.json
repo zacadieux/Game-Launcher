@@ -1,7 +1,7 @@
 {
- "version": "1.13.0",
- "notes": "Cadieux Creations now opens in its own program window instead of a browser window. If you'd rather use a browser, turn on Open in my web browser in Settings",
- "linux": { "file": "cadieux-games_1.13.0_amd64.deb", "sha256": "8ab0316755999a5e64f7ce75d4d7161baa38b4c7bd271c139707376c13774857" },
- "windows": { "file": "CadieuxGames-1.13.0-windows.zip", "sha256": "5e2fc0fbdae6c756d116e583f2664af340c621d67dc220a7d667acdbf53527a9" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.13.0.exe", "sha256": "dcafa274f51dfc6e5aa5f00bb116c7ac627a2a7faa0148cdc927b678419eddba" }
+ "version": "1.14.0",
+ "notes": "Faster and lighter: the window only checks for changes often while something is downloading and eases off while you play, Windows no longer pauses while it looks up installed programs, downloads are checked as they arrive instead of read twice, and the window uses your graphics card on more Linux PCs",
+ "linux": { "file": "cadieux-games_1.14.0_amd64.deb", "sha256": "63b4d39e9049280b4ae0bdade9a571c27947deaad49c7ad00f1f6f7494eae8ed" },
+ "windows": { "file": "CadieuxGames-1.14.0-windows.zip", "sha256": "8ba66b1be5460c230b3c008ab79caa5003ff06af1cfbc2daa6978fc65977f796" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.14.0.exe", "sha256": "9bfdb8a80597912928d05115997fcf4822a79f250ac8e351dbd3321baf252b6e" }
 }

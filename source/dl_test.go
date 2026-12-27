@@ -90,3 +90,30 @@ func TestSplitArgs(t *testing.T) {
 		}
 	}
 }
+
+// A file that downloads in one go is checked against the sum worked out while
+// it downloaded; a server that ignores Range starts over and still checks out.
+func TestStreamedChecksum(t *testing.T) {
+	data := bytes.Repeat([]byte("abyssal-"), 300000)
+	sum := sha256.Sum256(data)
+	want := hex.EncodeToString(sum[:])
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write(data) // never honours Range
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	a := &App{dataDir: dir, jobs: map[string]*Job{"g": {}}, client: &http.Client{Transport: http.DefaultTransport}}
+	dst := filepath.Join(dir, "f.bin")
+	if err := a.download(context.Background(), "g", srv.URL, dst, want); err != nil {
+		t.Fatal(err)
+	}
+	// stale half-file left from before: the 200 reply restarts it from zero
+	os.Remove(dst)
+	os.WriteFile(dst+".part", []byte("junk-from-an-old-attempt"), 0o644)
+	if err := a.download(context.Background(), "g", srv.URL, dst, want); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dst); !bytes.Equal(got, data) {
+		t.Fatal("file differs")
+	}
+}
