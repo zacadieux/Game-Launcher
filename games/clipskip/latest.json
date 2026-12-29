@@ -1,0 +1,19 @@
+{
+ "build": 20201,
+ "version": "2.2.1",
+ "notes": "ClipSkip (formerly AdSkip Recorder) now on Windows and Ubuntu. Gameplay mode: 60 fps, Instant Replay (Ctrl+Alt+S saves the last moments), highlights (Ctrl+Alt+M), your microphone mixed with game sound, and a tray icon. Videos mode skips ads automatically. Recordings save to Videos/ClipSkip as they record, so a crash keeps what was recorded.",
+ "web": {
+  "file": "clipskip-2.2.1.html",
+  "sha256": "960a7c5ffcd408a0f93770ef3330270f219d02ce64ed5ebcfcc4261c831a4b69"
+ },
+ "windows": {
+  "file": "ClipSkip-2.2.1-windows.zip",
+  "sha256": "ef2f56398894be4ad837488198abd233c2cb285f3f27eff7440615f235493959",
+  "exec": "ClipSkip/ClipSkip.exe"
+ },
+ "linuxSystem": {
+  "file": "clipskip_2.2.1_amd64.deb",
+  "sha256": "78ddf5ab3d3d6e9c896929cfab8bb9388c62141ba2174f59320b520073bc4e28",
+  "exec": "/opt/clipskip/clipskip"
+ }
+}

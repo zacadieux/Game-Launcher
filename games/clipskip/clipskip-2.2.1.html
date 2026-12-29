@@ -1,0 +1,2202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipSkip</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20256%20256%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22240%22%20height%3D%22240%22%20rx%3D%2256%22%20fill%3D%22%23171a21%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2264%22%20width%3D%22176%22%20height%3D%22112%22%20rx%3D%2214%22%20fill%3D%22none%22%20stroke%3D%22%2360a5fa%22%20stroke-width%3D%2212%22/%3E%3Ccircle%20cx%3D%22128%22%20cy%3D%22120%22%20r%3D%2230%22%20fill%3D%22%23ef4444%22/%3E%3Crect%20x%3D%22150%22%20y%3D%22164%22%20width%3D%2270%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%23f59e0b%22/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0d0f13; --panel:#161a21; --panel2:#1b2029; --line:#262c38; --line2:#323a48; --text:#e8eaef; --muted:#8d95a7; --faint:#5d6576;
+    --rec:#ef4444; --ad:#f59e0b; --ok:#22c55e; --accent:#60a5fa; --accent2:#3b82f6;
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+  button,select,input{font:inherit;color:inherit}
+  [hidden]{display:none!important}
+
+  /* ---------- top bar ---------- */
+  .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;padding:10px 20px;background:rgba(13,15,19,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;white-space:nowrap}
+  .brand svg{width:26px;height:26px}
+  .brand #ver{color:var(--faint);font-weight:500;font-size:12px}
+  .tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .tab{border:0;background:none;color:var(--muted);padding:6px 14px;border-radius:7px;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--panel2);color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+  .pill{background:var(--line2);color:var(--text);border-radius:999px;font-size:11px;padding:0 7px;line-height:18px}
+  #status{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+  #status .dot{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+  #status.ready .dot{background:var(--ok)}
+  #status.rec{border-color:rgba(239,68,68,.45)}
+  #status.rec .dot{background:var(--rec);animation:pulse 1.2s infinite}
+  #status.ad{color:var(--ad);border-color:rgba(245,158,11,.45)}
+  #status.ad .dot{background:var(--ad)}
+  @keyframes pulse{50%{opacity:.3}}
+
+  main{max-width:1500px;margin:0 auto;padding:16px 20px 40px}
+  .view{display:none}
+  .view.active{display:block}
+
+  /* ---------- record view ---------- */
+  .rec-layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:start}
+  @media (max-width:980px){.rec-layout{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .card + .card{margin-top:12px}
+  .card h2,.card summary{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px}
+  details.card summary{cursor:pointer;list-style:none;margin:0}
+  details.card summary::-webkit-details-marker{display:none}
+  details.card summary::after{content:'▾';margin-left:auto;transition:transform .15s}
+  details.card:not([open]) summary::after{transform:rotate(-90deg)}
+  details.card[open] summary{margin-bottom:10px}
+
+  #stage{position:relative;background:#000;border-radius:var(--r);overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+  #stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  #stage video{object-fit:contain}
+  #overlay{cursor:crosshair}
+  #placeholder{position:relative;z-index:2;color:var(--muted);text-align:center;padding:24px;max-width:460px}
+  #placeholder h3{color:var(--text);margin:0 0 6px;font-size:18px}
+  #placeholder p{margin:0 0 16px}
+  #adBanner{position:absolute;top:12px;left:12px;background:var(--ad);color:#111;font-weight:800;padding:5px 11px;border-radius:7px;display:none;z-index:3;pointer-events:none;letter-spacing:.02em}
+  #hiddenNote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--muted);background:#07080a;z-index:2;pointer-events:none}
+  #hiddenNote b{color:var(--text);font-size:16px}
+
+  .controlbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .btn{border:1px solid var(--line2);background:var(--panel2);color:var(--text);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .btn:hover:not(:disabled){background:#232a36;border-color:#3d4657}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#0b1220}
+  .btn.primary:hover:not(:disabled){background:#7ab4fb}
+  .btn.small{padding:4px 9px;font-size:12px;border-radius:7px}
+  .btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+  .btn.ghost:hover:not(:disabled){color:var(--text);background:var(--panel2)}
+  .btn.danger-text{color:#fca5a5}
+  .rec-btn{background:var(--rec);border-color:var(--rec);color:#fff;padding:9px 18px;font-size:15px}
+  .rec-btn:hover:not(:disabled){background:#f05a5a!important;border-color:#f05a5a!important}
+  .rec-btn .rdot{width:11px;height:11px;border-radius:50%;background:#fff}
+  .stop-btn{background:#2a1416;border-color:rgba(239,68,68,.6);color:#fecaca;padding:9px 18px;font-size:15px}
+  .stop-btn .sq{width:10px;height:10px;border-radius:2px;background:#fecaca}
+  .timer{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;letter-spacing:.02em;min-width:110px}
+  .timer.live{color:#fecaca}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
+  .chip:hover{color:var(--text)}
+
+  .banner{display:none;margin-top:12px;padding:10px 12px;border-radius:9px;background:#341416;border:1px solid #7f1d1d;color:#fecaca}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+    .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0}
+  .stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat span{color:var(--muted);font-size:12px}
+  .stat.warn b{color:var(--ad)}
+
+  label.field{display:block;color:var(--muted);font-size:12px;margin:12px 0 5px}
+  label.field b{color:var(--text)}
+  select,input[type=text],input[type=search]{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;width:100%;outline:none}
+  select:focus,input:focus{border-color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .hint{color:var(--muted);font-size:12.5px;margin:6px 0 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .switch{display:flex;align-items:center;gap:10px;margin-top:12px;cursor:pointer;font-size:13px}
+  .switch input{appearance:none;width:34px;height:20px;border-radius:999px;background:var(--line2);position:relative;cursor:pointer;flex:none;transition:background .15s;margin:0}
+  .switch input::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+  .switch input:checked{background:var(--accent2)}
+  .switch input:checked::after{left:17px}
+
+  .steps{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
+  .steps li{margin-bottom:5px}
+  .steps b{color:var(--text)}
+
+  /* markers */
+  .marker{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--panel2)}
+  .marker.off{opacity:.55}
+  .marker canvas{width:64px;height:auto;image-rendering:pixelated;border-radius:4px;background:#000}
+  .marker .mname{font-weight:600;font-size:13px;background:none;border:1px solid transparent;border-radius:5px;padding:1px 4px;margin:-2px -5px 0;width:calc(100% + 10px);color:var(--text);cursor:text}
+  .marker .mname:hover{border-color:var(--line2)}
+  .marker .mname:focus{border-color:var(--accent);background:var(--bg)}
+  .mscore{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+  .meter{height:6px;background:#0b0d11;border-radius:3px;overflow:hidden;margin-top:4px;position:relative}
+  .meter i{display:block;height:100%;background:var(--faint);width:0;transition:width .1s}
+  .meter i.hit{background:var(--ad)}
+  .meter .th{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff9}
+  .icon-btn{border:0;background:none;color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .icon-btn:hover{background:var(--line);color:var(--text)}
+  .mini-switch{appearance:none;width:28px;height:16px;border-radius:999px;background:var(--line2);position:relative;cursor:pointer;margin:0}
+  .mini-switch::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}
+  .mini-switch:checked{background:var(--accent2)}
+  .mini-switch:checked::after{left:14px}
+
+  #log{max-height:190px;overflow:auto;font-size:12.5px;font-variant-numeric:tabular-nums}
+  #log div{padding:4px 0;border-bottom:1px dashed var(--line);color:var(--muted)}
+  #log div b{color:var(--text);font-weight:600}
+
+  /* ---------- library ---------- */
+  .lib-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .lib-head h1{font-size:20px;margin:0 auto 0 0}
+  .lib-head input{width:240px}
+  #libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .rcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+  .rthumb{position:relative;aspect-ratio:16/9;background:#07080a;display:flex;align-items:center;justify-content:center;color:var(--faint);cursor:pointer;overflow:hidden}
+  .rthumb img{width:100%;height:100%;object-fit:cover}
+  .rthumb .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;padding:1px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+  .rthumb .live{position:absolute;left:8px;top:8px;background:var(--rec);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px}
+  .rthumb .play{position:absolute;width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
+  .rthumb:hover .play{opacity:1}
+  .rbody{padding:10px 12px;display:flex;flex-direction:column;gap:2px;flex:1}
+  .rname{font-weight:600;font-size:13.5px;word-break:break-word}
+  .rname input{width:100%;padding:3px 6px}
+  .rmeta{color:var(--muted);font-size:12px}
+  .ractions{display:flex;gap:4px;padding:0 8px 8px;flex-wrap:wrap}
+  .empty{color:var(--muted);text-align:center;padding:60px 20px;border:1px dashed var(--line2);border-radius:var(--r)}
+  #recs a{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;color:var(--accent);text-decoration:none;background:var(--panel)}
+  #recs a span{color:var(--muted)}
+
+  /* ---------- settings ---------- */
+  .settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}
+  .settings .card + .card{margin-top:0}
+  .kbd{font-family:ui-monospace,monospace;font-size:12px;background:var(--panel2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+  .krow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .krow:last-child{border:0}
+  code.path{font-size:12px;color:var(--muted);word-break:break-all}
+
+  /* ---------- modes ---------- */
+  .modes{display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .mode{border:0;background:none;color:var(--muted);padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .mode:hover{color:var(--text)}
+  .mode.active{background:linear-gradient(180deg,#2a3346,#222a3a);color:#fff;box-shadow:0 0 0 1px #3b4a66 inset}
+  .mode svg{width:16px;height:16px}
+  body.mode-gameplay .ads-only{display:none!important}
+  body:not(.mode-gameplay) .game-only{display:none!important}
+  body.mode-gameplay{--accent:#a78bfa;--accent2:#8b5cf6}
+
+  /* ---------- performance readout & replay ---------- */
+  .hud{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .hud b{color:var(--text);font-weight:650}
+  .hud .good{color:#86efac} .hud .bad{color:#fca5a5}
+  .hud .sep{width:1px;height:14px;background:var(--line2)}
+  .replay-bar{height:6px;background:#0b0d11;border-radius:3px;overflow:hidden;margin:8px 0 4px}
+  .replay-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .3s}
+  .btn.replay{border-color:rgba(167,139,250,.55);color:#ddd6fe}
+  .btn.hl{border-color:rgba(245,158,11,.5);color:#fde68a}
+  .hl-list{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+  .hl-chip{font-size:12px;background:#2b2412;border:1px solid rgba(245,158,11,.45);color:#fde68a;border-radius:999px;padding:2px 10px;cursor:pointer}
+  .hl-chip:hover{background:#3a2f12}
+  .rthumb .hlc{position:absolute;left:8px;bottom:8px;background:rgba(43,36,18,.9);color:#fde68a;font-size:11.5px;padding:1px 7px;border-radius:5px}
+  .vol{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--muted)}
+  .vol input{flex:1}
+  .vol span{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+
+  /* ---------- toasts & player ---------- */
+  #toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:420px}
+  .toast{background:#1d2330;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;animation:tin .18s ease-out;font-size:13.5px}
+  .toast.ok{border-left-color:var(--ok)} .toast.warn{border-left-color:var(--ad)} .toast.err{border-left-color:var(--rec)}
+  .toast .msg{flex:1}
+  @keyframes tin{from{transform:translateY(8px);opacity:0}}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:60;display:flex;align-items:center;justify-content:center;padding:30px}
+  .modal-box{background:var(--panel);border:1px solid var(--line2);border-radius:14px;width:min(1100px,100%);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .modal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .modal-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal video{display:block;width:100%;max-height:75vh;background:#000}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1b2029"/><rect x="40" y="64" width="176" height="112" rx="14" fill="none" stroke="#60a5fa" stroke-width="12"/><circle cx="128" cy="120" r="30" fill="#ef4444"/><rect x="150" y="164" width="70" height="40" rx="10" fill="#f59e0b"/></svg>
+    ClipSkip <span id="ver">v2.2.1</span>
+  </div>
+  <div class="modes" role="radiogroup" aria-label="What are you recording?">
+    <button class="mode" data-mode="gameplay" role="radio" title="Gameplay: 60 fps, Instant Replay, microphone, highlights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.95 3.4l-1 6.3A2.5 2.5 0 0 0 4.2 17.6c.8 0 1.5-.4 2-1L8 14.5h8l1.8 2.1c.5.6 1.2 1 2 1a2.5 2.5 0 0 0 2.45-2.9l-1-6.3A4 4 0 0 0 17.3 5Z"/></svg>Gameplay</button>
+    <button class="mode" data-mode="videos" role="radio" title="Videos: skips ads automatically"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Videos</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="record" role="tab">Record</button>
+    <button class="tab" data-tab="library" role="tab">Library <span class="pill" id="libCount" hidden></span></button>
+    <button class="tab" data-tab="settings" role="tab">Settings</button>
+  </nav>
+  <div id="status"><span class="dot"></span><span id="statusText">Idle</span></div>
+</header>
+
+<main>
+<!-- ================= RECORD ================= -->
+<section class="view active" id="view-record">
+  <div class="rec-layout">
+    <div>
+      <div id="stage">
+        <div id="placeholder">
+          <h3>Nothing shared yet</h3>
+          <p class="ads-only">Choose the window or screen that's playing the video. Then drag a box around the spot where the <b>"Ad"</b> label appears.</p>
+          <p class="game-only">Choose the game's window, or the whole screen for fullscreen games. Then press <b>Record</b>, or turn on <b>Instant Replay</b> and save great moments with <span class="kbd">Ctrl + Alt + S</span>.</p>
+          <button class="btn primary" id="btnShareBig">Choose screen</button>
+        </div>
+        <video id="preview" autoplay muted playsinline></video>
+        <canvas id="overlay"></canvas>
+        <div id="adBanner">AD DETECTED — recording paused</div>
+        <div id="hiddenNote" hidden><b>Preview hidden</b><span class="ads-only">Recording and ad detection carry on. Turn the preview back on under the video.</span><span class="game-only">Recording carries on, using less power. Turn the preview back on under the video.</span></div>
+      </div>
+
+      <div class="controlbar">
+        <button id="btnShare" class="btn">Choose screen</button>
+        <button id="btnRec" class="btn rec-btn" disabled title="Start recording (Ctrl+Alt+R)"><span class="rdot"></span>Record</button>
+        <button id="btnStop" class="btn stop-btn" hidden title="Stop and save (Ctrl+Alt+R)"><span class="sq"></span>Stop</button>
+        <button id="btnManual" class="btn" disabled title="Pause or resume (Ctrl+Alt+P)">Pause</button>
+        <button id="btnHighlight" class="btn hl" hidden title="Mark this moment (Ctrl+Alt+M)">★ Highlight</button>
+        <button id="btnReplay" class="btn replay" hidden title="Save the last moments as a clip (Ctrl+Alt+S)">⟲ Save replay</button>
+        <div class="timer" id="timer">0:00:00</div>
+        <div class="chips">
+          <span class="chip" id="chipFormat" title="Change in Settings">MP4</span>
+          <span class="chip" id="chipQuality" title="Change in Settings">30 fps · High</span>
+          <span class="chip" id="chipStop" title="Change in Settings" hidden></span>
+        </div>
+      </div>
+      <div class="hud" id="hud" hidden>
+        <span>Capture <b id="hudFps">—</b></span><span class="sep"></span>
+        <span>Dropped <b id="hudDrop">0</b></span><span class="sep"></span>
+        <span>Bitrate <b id="hudRate">—</b></span><span class="sep"></span>
+        <span>Encoder <b id="hudEnc">—</b></span><span class="sep"></span>
+        <span id="hudSize">—</span>
+      </div>
+      <label class="switch" style="margin-top:10px"><input type="checkbox" id="hidePreview"> Hide the preview while recording (saves power, recommended for games)</label>
+      <div id="err" class="banner"></div>
+
+      <div class="stats">
+        <div class="stat"><b id="stRec">0:00</b><span>Recorded</span></div>
+        <div class="stat ads-only"><b id="stSkip">0:00</b><span>Ads skipped</span></div>
+        <div class="stat ads-only"><b id="stAds">0</b><span>Ad breaks</span></div>
+        <div class="stat game-only"><b id="stHl">0</b><span>Highlights</span></div>
+        <div class="stat game-only"><b id="stReplay">Off</b><span>Instant Replay</span></div>
+        <div class="stat" id="stDiskBox"><b id="stDisk">—</b><span id="stDiskLabel">Recording area</span></div>
+      </div>
+    </div>
+
+    <aside>
+      <details class="card" id="guide" open>
+        <summary>Getting started</summary>
+        <ol class="steps game-only">
+          <li><b>Choose screen</b>: the game's window, or the whole screen for fullscreen games.</li>
+          <li>Pick <b>Game sound</b> ("Monitor of …" on Ubuntu) and, if you like, your <b>Microphone</b>.</li>
+          <li>Turn on <b>Instant Replay</b> to always keep the last minute or so, then save it with <span class="kbd">Ctrl+Alt+S</span>.</li>
+          <li>Or press <b>Record</b> (<span class="kbd">Ctrl+Alt+R</span>) and mark great moments with <span class="kbd">Ctrl+Alt+M</span>. The tray icon has these too.</li>
+        </ol>
+        <ol class="steps ads-only" id="steps">
+          <li><b>Choose screen</b> and pick the window or tab that's playing the video.</li>
+          <li>When an ad plays, <b>drag a box</b> on the preview around the "Ad" badge, Skip button or countdown, then click <b>Use as ad marker</b>.</li>
+          <li>Optional: drag a box around just the video player and click <b>Use as recording area</b>.</li>
+          <li>Click <b>Record</b>. Ads are cut out automatically.</li>
+        </ol>
+        <p class="hint" id="tipWindow">Tip: keep this recorder in its own window (not just a tab) so the browser keeps checking at full speed.</p>
+      </details>
+
+      <div class="card game-only">
+        <h2>Instant Replay</h2>
+        <label class="switch" style="margin-top:0"><input type="checkbox" id="replayOn"> Keep the last</label>
+        <select id="replayLen" style="margin-top:8px">
+          <option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option>
+        </select>
+        <div class="replay-bar"><i id="replayFill"></i></div>
+        <p class="hint" id="replayInfo" style="margin:0">Off. Turn it on to save great moments after they happen.</p>
+      </div>
+
+      <div class="card">
+        <h2>Selected box</h2>
+        <p class="hint" id="selHint" style="margin:0 0 10px">Drag on the preview to select a region.</p>
+        <div class="row">
+          <button id="btnMark" class="btn ads-only" disabled>Use as ad marker</button>
+          <button id="btnCrop" class="btn" disabled>Use as recording area</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnClearSel" class="btn small ghost" disabled>Clear box</button>
+          <button id="btnFull" class="btn small ghost" disabled>Record the whole screen</button>
+        </div>
+        <p class="hint" id="cropInfo">Recording area: <b>full screen</b></p>
+      </div>
+
+      <div class="card ads-only">
+        <h2>Ad markers <span class="pill" id="markerCount" hidden></span></h2>
+        <div id="markers"></div>
+        <label class="field" for="thr">Counts as an ad when the match is above <b id="thrVal">0.80</b></label>
+        <input id="thr" type="range" min="0.5" max="0.98" step="0.01" value="0.80">
+        <label class="field" for="resume">Resume once the ad has been gone for <b id="resumeVal">1.5</b> s</label>
+        <input id="resume" type="range" min="0.5" max="6" step="0.5" value="1.5">
+        <label class="switch"><input type="checkbox" id="auto" checked> Pause automatically during ads</label>
+      </div>
+
+      <div class="card">
+        <h2>Sound</h2>
+        <label class="field" for="audioSrc" style="margin-top:0"><span class="game-only">Game sound</span><span class="ads-only">Video sound</span></label>
+        <select id="audioSrc">
+          <option value="screen">From the shared screen or tab</option>
+          <option value="none">No sound</option>
+          <option value="device">Microphone or system-sound device…</option>
+        </select>
+        <div class="vol"><span style="text-align:left;min-width:0">Volume</span><input type="range" id="gameVol" min="0" max="200" step="5" value="100"><span id="gameVolVal">100%</span></div>
+        <label class="field" for="micSrc">Microphone (your voice)</label>
+        <select id="micSrc"><option value="none">No microphone</option><option value="default">Default microphone</option></select>
+        <div class="vol"><span style="text-align:left;min-width:0">Volume</span><input type="range" id="micVol" min="0" max="200" step="5" value="100"><span id="micVolVal">100%</span></div>
+        <div id="meterWrap" class="row" style="display:none;margin-top:8px">
+          <span style="font-size:12px;color:var(--muted)">Level</span>
+          <div class="meter" style="flex:1;height:8px;margin:0"><i id="meterBar" style="background:var(--ok)"></i></div>
+        </div>
+        <p class="hint" id="audioHint"></p>
+      </div>
+
+      <div class="card">
+        <h2>Activity</h2>
+        <div id="log"><div>Nothing yet.</div></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= LIBRARY ================= -->
+<section class="view" id="view-library">
+  <div class="lib-head">
+    <h1>Recordings</h1>
+    <input type="search" id="libSearch" placeholder="Search recordings">
+    <button class="btn" id="btnFolder" hidden>Open folder</button>
+  </div>
+  <div id="libGrid"></div>
+  <div id="recs"></div>
+  <p class="hint" id="libNote"></p>
+</section>
+
+<!-- ================= SETTINGS ================= -->
+<section class="view" id="view-settings">
+  <div class="settings">
+    <div class="card">
+      <h2>Recording</h2>
+      <label class="field" for="fmt">File format</label>
+      <select id="fmt">
+        <option value="mp4">MP4 (recommended)</option>
+        <option value="webm">WebM</option>
+      </select>
+      <p class="hint">MP4 plays everywhere and cuts out even the first split second of each ad.</p>
+      <label class="field" for="fps">Frame rate</label>
+      <select id="fps"><option value="30">30 frames per second</option><option value="60">60 frames per second (smoother, bigger files)</option></select>
+      <label class="field" for="quality">Quality</label>
+      <select id="quality"><option value="standard">Standard (smaller files)</option><option value="high" selected>High</option><option value="max">Maximum</option></select>
+      <label class="field" for="maxSize">Largest size</label>
+      <select id="maxSize"><option value="0">Same as the screen</option><option value="1080">Up to 1080p</option><option value="720">Up to 720p (smallest files)</option></select>
+      <p class="hint" id="sizeEstimate"></p>
+    </div>
+
+    <div class="card">
+      <h2>Stop automatically</h2>
+      <label class="field" for="stopAfter">Stop after</label>
+      <select id="stopAfter">
+        <option value="0">No time limit</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+        <option value="60">1 hour</option><option value="90">1 hour 30 minutes</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option>
+      </select>
+      <label class="field" for="stopStill">Stop when the picture hasn't changed for</label>
+      <select id="stopStill">
+        <option value="0">Never</option><option value="1">1 minute</option><option value="2">2 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option>
+      </select>
+      <p class="hint">A frozen or black picture usually means the video has ended, so you can leave a long recording running unattended. Time spent paused for ads doesn't count.</p>
+    </div>
+
+    <div class="card" id="cardShortcuts">
+      <h2>Keyboard shortcuts</h2>
+      <div class="krow"><span>Start / stop recording</span><span class="kbd">Ctrl + Alt + R</span></div>
+      <div class="krow"><span>Pause / resume</span><span class="kbd">Ctrl + Alt + P</span></div>
+      <div class="krow"><span>Save Instant Replay</span><span class="kbd">Ctrl + Alt + S</span></div>
+      <div class="krow"><span>Mark a highlight</span><span class="kbd">Ctrl + Alt + M</span></div>
+      <label class="switch" id="hotkeyWrap" hidden><input type="checkbox" id="hotkeys" checked> Work in any app, even when this window isn't in front</label>
+      <p class="hint" id="hotkeyNote">These work while this window is in front.</p>
+    </div>
+
+    <div class="card" id="cardFolder" hidden>
+      <h2>Where recordings go</h2>
+      <code class="path" id="saveDir"></code>
+      <div class="row" style="margin-top:10px"><button class="btn" id="btnFolder2">Open folder</button></div>
+      <p class="hint">Recordings are written to this folder as they record, so even if the computer shuts off mid-recording, everything up to that moment is kept.</p>
+    </div>
+
+    <div class="card">
+      <h2>About</h2>
+      <p style="margin:0">ClipSkip <span id="verAbout">2.2.1</span></p>
+      <p class="hint">Ad markers and settings are saved on this computer.</p>
+      <div class="row" style="margin-top:10px"><button class="btn small" id="btnShowGuide">Show the getting-started guide</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="player" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b id="playerName"></b><button class="btn small" id="playerShow" hidden>Show in folder</button><button class="icon-btn" id="playerClose" title="Close (Esc)">✕</button></div>
+    <video id="playerVideo" controls></video>
+    <div class="hl-list" id="playerHl" hidden></div>
+  </div>
+</div>
+
+<script>
+/* ===== MP4 recorder for browsers whose MediaRecorder can't write MP4 (Firefox) =====
+   Encodes with WebCodecs (H.264 or VP9 video, Opus audio) and writes a standard MP4 file. */
+window.WCRecorder = (() => {
+  const te = new TextEncoder();
+  const u16 = n => [n>>8&255, n&255];
+  const u32 = n => [n>>>24&255, n>>>16&255, n>>>8&255, n&255];
+  const u64 = n => [...u32(Math.floor(n / 2**32)), ...u32(n >>> 0)];
+  const bytes = p => p instanceof Uint8Array ? p : (typeof p === 'string' ? te.encode(p) : Uint8Array.from(p));
+  function box(type, ...payload){
+    const parts = payload.map(bytes), len = 8 + parts.reduce((a,p) => a + p.length, 0);
+    const out = new Uint8Array(len); out.set(u32(len), 0); out.set(te.encode(type), 4);
+    let o = 8; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  }
+  const full = (type, v, flags, ...p) => box(type, [v, flags>>16&255, flags>>8&255, flags&255], ...p);
+  function u32arr(vals){ const b = new Uint8Array(vals.length*4), dv = new DataView(b.buffer); vals.forEach((v,i) => dv.setUint32(i*4, v>>>0)); return b; }
+  function u64arr(vals){ const b = new Uint8Array(vals.length*8), dv = new DataView(b.buffer);
+    vals.forEach((v,i) => { dv.setUint32(i*8, Math.floor(v / 2**32)); dv.setUint32(i*8+4, v>>>0); }); return b; }
+  const MATRIX = [...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x40000000)];
+
+  const concat = (...arrs) => { const out = new Uint8Array(arrs.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of arrs) { out.set(b, o); o += b.length; } return out; };
+
+  function visualEntry(type, w, h, cfgBox){
+    return box(type, [0,0,0,0,0,0,0,1], new Uint8Array(16), u16(w), u16(h), u32(0x480000), u32(0x480000),
+               u32(0), u16(1), new Uint8Array(32), u16(0x18), u16(0xffff), cfgBox);
+  }
+
+  /* ---- Fragmented MP4 ----
+     The file starts with a header (ftyp + moov describing the tracks), followed by self-contained
+     fragments (moof + mdat), each starting at a keyframe and covering about 2 seconds. Fragments are
+     written as the recording goes, so a file cut off by a crash or power loss still plays up to its
+     last complete fragment. At the end, the total duration is filled in and a seek index (mfra) is added. */
+  function initSegment(tracks){
+    const ftyp = box('ftyp', 'iso6', u32(0), 'iso6', 'isom', 'iso5', 'avc1', 'mp41');
+    const trakBox = t => { const isV = t.kind === 'vide'; return box('trak',
+      full('tkhd', 0, 3, u32(0), u32(0), u32(t.id), u32(0), u32(0), new Uint8Array(8), u16(0), u16(0),
+           u16(isV ? 0 : 0x0100), u16(0), MATRIX, u32((t.width||0) * 65536), u32((t.height||0) * 65536)),
+      box('mdia',
+        full('mdhd', 0, 0, u32(0), u32(0), u32(t.timescale), u32(0), u16(0x55c4), u16(0)),
+        full('hdlr', 0, 0, u32(0), isV ? 'vide' : 'soun', new Uint8Array(12), isV ? 'Video\0' : 'Sound\0'),
+        box('minf',
+          isV ? full('vmhd', 0, 1, new Uint8Array(8)) : full('smhd', 0, 0, new Uint8Array(4)),
+          box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))),
+          box('stbl', full('stsd', 0, 0, u32(1), t.entry), full('stts', 0, 0, u32(0)), full('stsc', 0, 0, u32(0)),
+                      full('stsz', 0, 0, u32(0), u32(0)), full('stco', 0, 0, u32(0)))))); };
+    const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(0), u32(0x10000), u16(0x100), new Uint8Array(10),
+                      MATRIX, new Uint8Array(24), u32(tracks.length + 1));
+    const mvex = box('mvex', full('mehd', 1, 0, u64(0)),
+                     ...tracks.map(t => full('trex', 0, 0, u32(t.id), u32(1), u32(0), u32(0), u32(0))));
+    const moov = box('moov', mvhd, mvex, ...tracks.map(trakBox));
+    const moovAt = ftyp.length;
+    return { bytes: concat(ftyp, moov),
+             mvhdDurAt: moovAt + 8 + 24,                       // mvhd duration (32-bit, ms)
+             mehdDurAt: moovAt + 8 + mvhd.length + 8 + 12 };   // mehd fragment_duration (64-bit, ms)
+  }
+
+  function fragment(seq, parts){              // parts: [{track, samples:[{data, pts, dur, key}]}]
+    const trun = (p, dataOffset) => {
+      const n = p.samples.length, e = new Uint8Array(n * 12), dv = new DataView(e.buffer);
+      p.samples.forEach((x, i) => {
+        dv.setUint32(i*12, x.dur); dv.setUint32(i*12 + 4, x.data.length);
+        dv.setUint32(i*12 + 8, p.track.kind === 'soun' || x.key ? 0x02000000 : 0x01010000);
+      });
+      return full('trun', 0, 0x000701, u32(n), u32(dataOffset), e);
+    };
+    const build = offs => box('moof', full('mfhd', 0, 0, u32(seq)), ...parts.map((p, i) => box('traf',
+      full('tfhd', 0, 0x020000, u32(p.track.id)), full('tfdt', 1, 0, u64(p.samples[0].pts)), trun(p, offs[i]))));
+    let moof = build(parts.map(() => 0));
+    const offs = []; let o = moof.length + 8;
+    for (const p of parts) { offs.push(o); for (const x of p.samples) o += x.data.length; }
+    moof = build(offs);
+    return { moof, mdatHead: Uint8Array.from([...u32(o - moof.length), ...te.encode('mdat')]),
+             datas: parts.flatMap(p => p.samples.map(x => x.data)), size: o };
+  }
+
+  class FragWriter {
+    // sink: where bytes go (file on disk, or browser storage); getEntries(): builds the track descriptions
+    constructor(sink, video, audio, getEntries){
+      Object.assign(this, { sink, video, audio, getEntries });
+      this.v = []; this.a = []; this.seq = 0; this.pos = 0; this.head = null;
+      this.index = []; this.fragEnds = []; this.endTs = { 1: 0, 2: 0 }; this.durMs = 0;
+    }
+    add(track, s){
+      const list = track === this.video ? this.v : this.a;
+      const last = list[list.length - 1];
+      const minPts = last ? last.pts + 1 : this.endTs[track.id];
+      if (s.pts < minPts) s.pts = minPts;                     // keep time moving forward
+      list.push(s);
+      // start a new fragment at each keyframe once the current one is ~1 s or longer
+      if (track === this.video && s.key && this.v.length > 1 && s.pts - this.v[0].pts >= 81000) this.flush(false);
+    }
+    writeHeader(){
+      const tracks = [this.video, this.audio].filter(Boolean);
+      this.getEntries();
+      this.head = initSegment(tracks);
+      this.sink.setHeader(this.head.bytes);
+      this.pos = this.head.bytes.length;
+    }
+    flush(final){
+      let vs, as;
+      if (final) { vs = this.v; this.v = []; } else { vs = this.v.slice(0, -1); this.v = this.v.slice(-1); }
+      const nextV = this.v.length ? this.v[0].pts : null;
+      if (final || nextV === null) { as = this.a; this.a = []; }
+      else {
+        const cutA = nextV / 90000 * 48000, i = this.a.findIndex(x => x.pts >= cutA);
+        as = i < 0 ? this.a : this.a.slice(0, i); this.a = i < 0 ? [] : this.a.slice(i);
+      }
+      const setDur = (list, nextPts) => list.forEach((x, i) => {
+        const nx = i < list.length - 1 ? list[i + 1].pts : nextPts;
+        x.dur = Math.max(1, nx != null ? nx - x.pts : x.dur);
+      });
+      setDur(vs, nextV); setDur(as, this.a.length ? this.a[0].pts : null);
+      const parts = [];
+      if (vs.length) parts.push({ track: this.video, samples: vs });
+      if (as.length && this.audio) parts.push({ track: this.audio, samples: as });
+      if (!parts.length) return;
+      if (!this.head) this.writeHeader();
+      const f = fragment(++this.seq, parts);
+      if (vs.length && vs[0].key) this.index.push({ time: vs[0].pts, offset: this.pos });
+      this.sink.write(f.moof); this.sink.write(f.mdatHead); for (const d of f.datas) this.sink.write(d);
+      this.pos += f.size; this.fragEnds.push(this.pos);
+      for (const p of parts) { const l = p.samples[p.samples.length - 1]; this.endTs[p.track.id] = l.pts + l.dur; }
+      this.durMs = Math.max(this.endTs[1] / 90, this.audio ? this.endTs[2] / 48 : 0);
+    }
+    async finish(){
+      this.flush(true);
+      if (!this.head) throw new Error('no video frames were recorded');
+      let usable = await this.sink.settle();
+      if (usable < this.pos) {                                // disk filled up: keep whole fragments only
+        const ok = this.fragEnds.filter(e => e <= usable);
+        usable = ok.length ? ok[ok.length - 1] : this.head.bytes.length;
+        this.sink.truncate(usable);
+        this.index = this.index.filter(e => e.offset < usable);
+        this.truncated = true;
+        if (usable <= this.head.bytes.length) throw new Error('the disk was full before anything could be saved');
+      }
+      // seek index (mfra) for the video track, then the final duration
+      const ent = new Uint8Array(this.index.length * 19), dv = new DataView(ent.buffer);
+      this.index.forEach((e, i) => {
+        const o = i * 19;
+        dv.setUint32(o, Math.floor(e.time / 2**32)); dv.setUint32(o + 4, e.time >>> 0);
+        dv.setUint32(o + 8, Math.floor(e.offset / 2**32)); dv.setUint32(o + 12, e.offset >>> 0);
+        ent[o + 16] = 1; ent[o + 17] = 1; ent[o + 18] = 1;      // traf 1, trun 1, sample 1
+      });
+      const tfra = full('tfra', 1, 0, u32(this.video.id), u32(0), u32(this.index.length), ent);
+      const mfraLen = 8 + tfra.length + 16;
+      const mfra = box('mfra', tfra, full('mfro', 0, 0, u32(mfraLen)));
+      const ms = Math.round(this.durMs);
+      this.sink.patch(this.head.mvhdDurAt, Uint8Array.from(u32(ms)));
+      this.sink.patch(this.head.mehdDurAt, Uint8Array.from(u64(ms)));
+      return this.sink.finish(mfra);
+    }
+  }
+
+  /* ---- Where the bytes go ----
+     Desktop app: straight into the final file in Videos/ClipSkip (through the app).
+     Browser: the browser's private on-disk storage (OPFS) in 64 MB pieces, or memory if that isn't
+     available; at the end the pieces are joined into one download. */
+  const SESSION = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const SEGMENT = window.ADSKIP_TEST_SEGMENT || 64 * 1024 * 1024;
+  let recCounter = 0;
+  // Hold a lock for this window's lifetime; other windows only clean up files whose lock is free.
+  if (navigator.locks) navigator.locks.request('adskip-' + SESSION, () => new Promise(() => {})).catch(() => {});
+
+  async function cleanupOldFiles(){
+    if (!navigator.storage || !navigator.storage.getDirectory || !navigator.locks) return;
+    try {
+      const root = await navigator.storage.getDirectory(), bySession = {};
+      for await (const [name] of root.entries()) {
+        const m = /^rec-([a-z0-9]+)-/.exec(name);
+        if (m && m[1] !== SESSION) (bySession[m[1]] = bySession[m[1]] || []).push(name);
+      }
+      for (const [sess, names] of Object.entries(bySession)) {
+        await navigator.locks.request('adskip-' + sess, { ifAvailable: true }, async lock => {
+          if (!lock) return;                                  // that window is still open
+          for (const n of names) await root.removeEntry(n).catch(() => {});
+        });
+      }
+    } catch(e) {}
+  }
+  cleanupOldFiles();
+
+  class BrowserSink {
+    constructor(type){ this.type = type || 'video/mp4'; }
+    async open(){
+      this.head = new Uint8Array(0); this.size = 0; this.committed = 0; this.segBytes = 0; this.files = []; this.tail = [];
+      this.chain = Promise.resolve(); this.failed = false; this.err = null; this.w = null; this.limit = null;
+      this.prefix = `rec-${SESSION}-${++recCounter}-`;
+      try { this.root = await navigator.storage.getDirectory(); await this.newSegment(); }
+      catch(e) { this.root = null; this.w = null; }          // no disk storage here: use memory
+      return this;
+    }
+    async newSegment(){
+      this.fh = await this.root.getFileHandle(this.prefix + this.files.length + '.bin', { create: true });
+      this.w = await this.fh.createWritable();
+      this.segBytes = 0;
+    }
+    get onDisk(){ return !!this.root; }
+    setHeader(bytes){ this.head = bytes; }                    // kept in memory so the duration can be filled in
+    patch(off, bytes){ if (off + bytes.length <= this.head.length) this.head.set(bytes, off); }
+    write(data){
+      this.size += data.length;
+      if (!this.root) { this.tail.push(data); return; }
+      this.chain = this.chain.then(async () => {
+        if (this.failed) return;
+        try {
+          await this.w.write(data);
+          this.segBytes += data.length;
+          if (this.segBytes >= SEGMENT) {                    // commit this piece and start the next
+            await this.w.close();
+            this.files.push(await this.fh.getFile()); this.committed += this.segBytes;
+            await this.newSegment();
+          }
+        } catch(e) { this.failed = true; this.err = e; }
+      });
+    }
+    // Wait for pending writes; returns how many bytes of the file are safely stored
+    async settle(){
+      await this.chain;
+      if (!this.root) return this.head.length + this.size;
+      if (!this.failed && this.w) {
+        try { await this.w.close(); this.files.push(await this.fh.getFile()); this.committed += this.segBytes; this.w = null; }
+        catch(e) { this.failed = true; this.err = e; }
+      }
+      return this.head.length + this.committed;
+    }
+    truncate(n){ this.limit = Math.max(0, n - this.head.length); }
+    async finish(trailer){
+      let body = new Blob(this.root ? this.files : this.tail);
+      if (this.limit !== null) body = body.slice(0, this.limit);
+      return { blob: new Blob([this.head, body, ...(trailer ? [trailer] : [])], { type: this.type }) };
+    }
+  }
+
+  class NativeSink {
+    constructor(name){ this.name = name; }
+    async open(){
+      const r = await window.adskipNative.recOpen(this.name);
+      Object.assign(this, { id: r.id, path: r.path, fileName: r.name, chain: Promise.resolve(), confirmed: 0, failed: false, err: null });
+      return this;
+    }
+    get onDisk(){ return true; }
+    setHeader(bytes){ this.write(bytes); }
+    write(data){
+      this.chain = this.chain.then(async () => {
+        if (this.failed) return;
+        try { await window.adskipNative.recWrite(this.id, data); this.confirmed += data.length; }
+        catch(e) { this.failed = true; this.err = e; }
+      });
+    }
+    patch(off, bytes){ this.chain = this.chain.then(() => window.adskipNative.recPatch(this.id, off, bytes).catch(() => {})); }
+    async settle(){ await this.chain; return this.confirmed; }
+    truncate(n){ this.chain = this.chain.then(() => window.adskipNative.recTruncate(this.id, n).catch(() => {})); this.confirmed = n; }
+    async discard(){ await this.chain; await window.adskipNative.recDiscard(this.id).catch(() => {}); }
+    async finish(trailer){
+      if (trailer) { const wasFailed = this.failed; this.failed = false; this.write(trailer); await this.chain; if (wasFailed) this.failed = true; }
+      await this.chain;
+      const r = await window.adskipNative.recClose(this.id);
+      return { file: r.path, name: r.name, size: r.size };
+    }
+  }
+
+  // Prefers the graphics card's encoder (much lighter while a game is running), then software
+  async function pickVideoCodec(w, h, bitrate, fps){
+    const base = { width: w, height: h, bitrate, framerate: fps, latencyMode: 'realtime', bitrateMode: 'variable' };
+    for (const hw of ['prefer-hardware', 'no-preference']) {
+      for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0033', 'avc1.42e01f']) {
+        const c = { ...base, codec, avc: { format: 'avc' }, hardwareAcceleration: hw };
+        try { if ((await VideoEncoder.isConfigSupported(c)).supported) return { cfg: c, kind: 'avc', hw: hw === 'prefer-hardware' }; } catch(e){}
+      }
+      for (const codec of ['vp09.00.41.08', 'vp09.00.31.08']) {
+        const c = { ...base, codec, hardwareAcceleration: hw };
+        try { if ((await VideoEncoder.isConfigSupported(c)).supported) return { cfg: c, kind: 'vp9', hw: hw === 'prefer-hardware' }; } catch(e){}
+      }
+    }
+    return null;
+  }
+
+  const available = () => 'VideoEncoder' in window && 'VideoFrame' in window;
+
+  class WCRecorder {
+    /* The capture engine. While running it encodes video + sound and can feed, at the same time:
+         - a file (attachWriter / detachWriter): the recording
+         - a rolling buffer of the last N seconds (setRing / saveClip): Instant Replay
+       opts: {width, height, bitrate, fps, draw(ctx, w, h, frame), zeroCopy(frame) -> rect|null,
+              frameDriven, audioTrack, sink, onstop(result)} */
+    constructor(opts){
+      this.o = opts; this.state = 'inactive'; this.mimeType = 'video/mp4'; this.pending = null; this.venc = null;
+      this.writer = null; this.wantWriter = null; this.ringSecs = 0; this.ringV = []; this.ringA = [];
+      this.stats = { seen: 0, encoded: 0, dropped: 0, bytes: 0 };
+    }
+
+    async start(){
+      const { width: w, height: h, bitrate } = this.o;
+      const pick = await pickVideoCodec(w, h, bitrate, this.o.fps || 30);
+      if (!pick) throw new Error('this browser has no MP4-compatible video encoder');
+      this.vkind = pick.kind; this.hw = pick.hw; this.codec = pick.cfg.codec;
+      this.video = { id: 1, kind: 'vide', timescale: 90000, width: w, height: h };
+      this.vdesc = null;
+      // Look-behind buffer: encoded data waits LOOKBEHIND ms before being stored, so when an ad is
+      // detected the frames and sound from just before the detection can still be cut out.
+      this.pending = []; this.vCap = new Map(); this.aCut = null;
+      this.venc = new VideoEncoder({
+        output: (chunk, meta) => {
+          if (meta && meta.decoderConfig && meta.decoderConfig.description && !this.vdesc)
+            this.vdesc = new Uint8Array(meta.decoderConfig.description.buffer || meta.decoderConfig.description).slice();
+          const info = this.vCap.get(chunk.timestamp); this.vCap.delete(chunk.timestamp);
+          if (info && info.drop) return;                      // cut out: it showed the start of an ad
+          const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+          this.stats.bytes += data.length;
+          this.pending.push({ track: this.video, capT: info ? info.capT : performance.now(),
+            sample: { data, pts: Math.round(chunk.timestamp * 0.09),
+                      dur: Math.round((chunk.duration || 1e6 / (this.o.fps || 30)) * 0.09), key: chunk.type === 'key' } });
+        },
+        error: e => { this.err = e; }
+      });
+      this.venc.configure(pick.cfg);
+      this.canvas = document.createElement('canvas'); this.canvas.width = w; this.canvas.height = h;
+      this.ctx = this.canvas.getContext('2d', { alpha: false });
+
+      if (this.o.audioTrack) await this.startAudio(this.o.audioTrack).catch(e => { this.audioErr = e; this.audio = null; });
+
+      if (this.o.sink) this.attachWriter(this.o.sink);
+      this.t0 = performance.now(); this.pausedMs = 0; this.lastTs = -1; this.lastKey = -1e12;
+      this.vLog = [];
+      this.state = 'recording';
+    }
+
+    async startAudio(track){
+      const channels = Math.min(2, track.getSettings().channelCount || 2);
+      const cfg = { codec: 'opus', sampleRate: 48000, numberOfChannels: channels, bitrate: 128000 };
+      if (!('AudioEncoder' in window) || !(await AudioEncoder.isConfigSupported(cfg)).supported) throw new Error('no Opus encoder');
+      this.audio = { id: 2, kind: 'soun', timescale: 48000, channels, preSkip: 312 };
+      this.aenc = new AudioEncoder({
+        output: (chunk, meta) => {
+          const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+          if (d && !this.audio.gotHead) { const b = new Uint8Array(d.buffer || d); if (b.length >= 12) this.audio.preSkip = b[10] | b[11] << 8; this.audio.gotHead = true; }
+          const capT = this.audioCapT(chunk.timestamp);
+          if (this.aCut !== null && capT >= this.aCut) return;  // cut out: start of an ad
+          const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+          this.pending.push({ track: this.audio, capT,
+            sample: { data, pts: Math.round(chunk.timestamp * 0.048), dur: Math.round((chunk.duration || 20000) * 0.048) } });
+        },
+        error: e => { this.audioErr = e; }
+      });
+      this.aenc.configure(cfg);
+      this.actx = new AudioContext();
+      await this.actx.resume();
+      const src = this.actx.createMediaStreamSource(new MediaStream([track]));
+      const proc = this.actx.createScriptProcessor(4096, channels, channels);
+      const mute = this.actx.createGain(); mute.gain.value = 0;
+      src.connect(proc); proc.connect(mute); mute.connect(this.actx.destination);
+      this.asrc = src; this.aproc = proc; this.aSamples = 0; this.aBlocks = []; this.aCut = null;
+      const rate = this.actx.sampleRate;
+      proc.onaudioprocess = e => {
+        if (this.state !== 'recording' || !this.aenc || this.aenc.state !== 'configured') return;
+        const inLen = e.inputBuffer.length, outLen = Math.round(inLen * 48000 / rate);
+        const planar = new Float32Array(outLen * channels);
+        for (let c = 0; c < channels; c++) {
+          const inp = e.inputBuffer.getChannelData(Math.min(c, e.inputBuffer.numberOfChannels - 1));
+          if (rate === 48000) planar.set(inp, c * outLen);
+          else for (let i = 0; i < outLen; i++) {         // linear resample to 48 kHz
+            const p = i * rate / 48000, k = Math.floor(p), f = p - k;
+            planar[c*outLen + i] = (inp[k] || 0) * (1-f) + (inp[Math.min(k+1, inLen-1)] || 0) * f;
+          }
+        }
+        const ts = Math.round(this.aSamples / 48 * 1000);
+        const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: outLen,
+                                   numberOfChannels: channels, timestamp: ts, data: planar });
+        // remember when this stretch of sound was captured (used to cut out ad starts)
+        const capStart = performance.now() - inLen / rate * 1000;
+        this.aBlocks.push({ startUs: ts, endUs: ts + outLen / 48 * 1000, capT: capStart });
+        while (this.aBlocks.length && this.aBlocks[0].capT < capStart - 5000) this.aBlocks.shift();
+        this.aSamples += outLen;
+        this.aenc.encode(ad); ad.close();
+      };
+    }
+
+    // Called by the app's timer (~30-60 times a second). Moves old buffered data along and, in
+    // browsers without a frame reader (Firefox), grabs the current picture.
+    tick(){
+      if (!this.venc || !this.pending) return;                // still starting up
+      const sinkFailed = this.writer && this.writer.sink.failed;
+      if (sinkFailed && !this.fatal) this.fatal = this.writer.sink.err || new Error('could not write to disk');
+      this.release(performance.now() - WCRecorder.LOOKBEHIND);
+      if (!this.o.frameDriven) this.encodeAt(performance.now(), null);
+    }
+
+    // Chrome/Electron: called with every captured frame, so motion stays smooth (no timer jitter)
+    addFrame(frame){
+      if (!this.venc || !this.pending) return;
+      const now = performance.now();
+      let capT = now;
+      if (typeof frame.timestamp === 'number') {           // the frame's own capture time, on our clock
+        const ft = frame.timestamp / 1000;
+        if (this.tsOff == null || Math.abs(ft + this.tsOff - now) > 150) this.tsOff = now - ft;
+        capT = ft + this.tsOff;
+      }
+      this.encodeAt(capT, frame);
+    }
+
+    encodeAt(capT, frame){
+      if (this.state !== 'recording' || this.venc.state !== 'configured') return;
+      this.stats.seen++;
+      const gap = 1000 / (this.o.fps || 30);
+      if (this.lastCapT != null && capT - this.lastCapT < gap * 0.85) return;     // keep to the frame rate
+      if (this.venc.encodeQueueSize > 4) { this.stats.dropped++; return; }        // encoder is behind
+      const ts = Math.round((capT - this.t0 - this.pausedMs) * 1000);
+      if (ts <= this.lastTs) return;
+      let vf = null;
+      const rect = frame && this.o.zeroCopy ? this.o.zeroCopy(frame) : null;
+      if (rect) {     // no copying: hand the captured frame (or the cropped part of it) straight to the encoder
+        try { vf = new VideoFrame(frame, { timestamp: ts, visibleRect: rect, displayWidth: this.video.width, displayHeight: this.video.height }); }
+        catch(e) { vf = null; this.o.zeroCopy = null; }
+      }
+      if (!vf) {
+        this.o.draw(this.ctx, this.canvas.width, this.canvas.height, frame);
+        vf = new VideoFrame(this.canvas, { timestamp: ts });
+      }
+      const key = this.forceKey || ts - this.lastKey >= 2e6;
+      if (key) { this.lastKey = ts; this.forceKey = false; }
+      this.vCap.set(ts, { capT, drop: false });
+      this.vLog.push({ ts, capT });
+      while (this.vLog.length && this.vLog[0].capT < capT - 5000) this.vLog.shift();
+      this.venc.encode(vf, { keyFrame: key }); vf.close();
+      this.lastTs = ts; this.lastCapT = capT; this.stats.encoded++;
+    }
+
+    audioCapT(us){
+      for (let i = this.aBlocks.length - 1; i >= 0; i--) {     // newest first: after a cut, times are reused
+        const b = this.aBlocks[i];
+        if (us >= b.startUs && us < b.endUs) return b.capT + (us - b.startUs) / 1000;
+      }
+      return performance.now();
+    }
+    audioUsAt(capT){
+      for (let i = this.aBlocks.length - 1; i >= 0; i--) {
+        const b = this.aBlocks[i];
+        if (capT >= b.capT) return Math.min(b.endUs, b.startUs + (capT - b.capT) * 1000);
+      }
+      return this.aBlocks.length ? this.aBlocks[0].startUs : null;
+    }
+
+    // Move buffered data captured before `limit` on to the file and/or the replay buffer, in arrival order
+    release(limit){
+      while (this.pending.length && this.pending[0].capT <= limit) {
+        const p = this.pending.shift();
+        if (this.ringSecs) this.ringPush(p.track, p.sample);
+        this.toWriter(p);
+      }
+    }
+
+    // ---- file output ----
+    attachWriter(sink){
+      this.wantWriter = { sink, since: performance.now() };
+      this.forceKey = true;                                   // the file starts on a fresh keyframe
+      this.fatal = null;
+    }
+    toWriter(p){
+      if (this.wantWriter && !this.writer && p.track === this.video && p.sample.key && p.capT >= this.wantWriter.since - 50) {
+        this.writer = new FragWriter(this.wantWriter.sink, this.video, this.audio || null, () => this.buildEntries());
+        this.wBase = { v: p.sample.pts, a: Math.round(p.sample.pts / 90000 * 48000) };
+        this.wantWriter = null;
+      }
+      if (!this.writer) return;
+      const s = p.sample, base = p.track === this.video ? this.wBase.v : this.wBase.a;
+      if (s.pts < base) return;
+      this.writer.add(p.track, { data: s.data, pts: s.pts - base, dur: s.dur, key: s.key });
+    }
+    get writing(){ return !!(this.writer || this.wantWriter); }
+    // End the file but keep the engine running (for Instant Replay)
+    async detachWriter(){
+      this.release(Infinity);
+      const w = this.writer, pendingSink = this.wantWriter && this.wantWriter.sink;
+      this.writer = null; this.wantWriter = null;
+      if (!w) { if (pendingSink && pendingSink.discard) await pendingSink.discard(); throw new Error('no video frames were recorded'); }
+      const r = await w.finish(); this.truncated = !!w.truncated; return r;
+    }
+
+    // ---- Instant Replay ----
+    setRing(seconds){ this.ringSecs = seconds || 0; if (!this.ringSecs) { this.ringV = []; this.ringA = []; } }
+    ringPush(track, s){
+      if (track === this.video) {
+        this.ringV.push(s);
+        // drop whole keyframe groups from the front while what's left still covers the window
+        const win = this.ringSecs * 90000, last = s.pts;
+        for (;;) {
+          let j = -1; for (let i = 1; i < this.ringV.length; i++) if (this.ringV[i].key) { j = i; break; }
+          if (j < 0 || last - this.ringV[j].pts < win) break;
+          this.ringV.splice(0, j);
+        }
+        const first = this.ringV[0] ? this.ringV[0].pts / 90000 * 48000 - 9600 : 0;
+        let k = 0; while (k < this.ringA.length && this.ringA[k].pts < first) k++;
+        if (k) this.ringA.splice(0, k);
+      } else this.ringA.push(s);
+    }
+    get ringSeconds(){ const v = this.ringV; return v.length > 1 ? (v[v.length - 1].pts - v[0].pts) / 90000 : 0; }
+    // Write the last `ringSecs` seconds (plus what's still in the look-behind buffer) to a new file
+    async saveClip(sink){
+      const pv = this.pending.filter(p => p.track === this.video).map(p => p.sample);
+      const pa = this.pending.filter(p => p.track === this.audio).map(p => p.sample);
+      const vs = [...this.ringV, ...pv], as = [...this.ringA, ...pa];
+      const last = vs.length ? vs[vs.length - 1].pts : 0;
+      let start = -1;
+      for (let i = 0; i < vs.length; i++) if (vs[i].key) { if (start < 0 || last - vs[i].pts >= this.ringSecs * 90000) start = i; else break; }
+      if (start < 0) { if (sink.discard) await sink.discard(); throw new Error('the replay buffer is still empty'); }
+      const base = vs[start].pts, baseA = Math.round(base / 90000 * 48000);
+      const w = new FragWriter(sink, this.video, this.audio || null, () => this.buildEntries());
+      const items = vs.slice(start).map(s => ({ t: (s.pts - base) / 90000, track: this.video, s: { data: s.data, pts: s.pts - base, dur: s.dur, key: s.key } }));
+      if (this.audio) for (const s of as) if (s.pts >= baseA) items.push({ t: (s.pts - baseA) / 48000, track: this.audio, s: { data: s.data, pts: s.pts - baseA, dur: s.dur } });
+      items.sort((a, b) => a.t - b.t);
+      for (const it of items) w.add(it.track, it.s);
+      return w.finish();
+    }
+
+    buildEntries(){
+      const v = this.video, w = v.width, h = v.height;
+      v.entry = this.vkind === 'avc'
+        ? visualEntry('avc1', w, h, box('avcC', this.vdesc || []))
+        : visualEntry('vp09', w, h, full('vpcC', 1, 0, [0, 41, (8<<4) | (1<<1), 1, 1, 1], u16(0)));
+      if (this.audio) {
+        const a = this.audio, ch = a.channels;
+        a.entry = box('Opus', [0,0,0,0,0,0,0,1], new Uint8Array(8), u16(ch), u16(16), u16(0), u16(0), u32(48000 * 65536),
+                      box('dOps', [0, ch], u16(a.preSkip), u32(48000), u16(0), [0]));
+      }
+    }
+
+    // cutFrom: capture time where the ad began; anything captured from then on is thrown away
+    // (only what is still in the look-behind buffer can be cut).
+    pause(cutFrom){
+      if (this.state !== 'recording') return;
+      const now = performance.now();
+      // only what is still in the look-behind buffer can be cut
+      // and never earlier than the start of the recording or the last resume (nothing before that was recorded)
+      const cut = Math.max(Math.min(cutFrom == null ? now : cutFrom, now), now - WCRecorder.LOOKBEHIND + 50, this.resumedAt || this.t0);
+      this.state = 'paused';
+      this.pauseAt = now;
+      if (cut >= now) return;
+      for (const info of this.vCap.values()) if (info.capT >= cut) info.drop = true;   // frames still being encoded
+      // sound: drop everything captured from the cut on, and continue after the ad from that point
+      let firstAudioUs = null;
+      if (this.aenc) {
+        for (const p of this.pending) if (p.capT >= cut && p.track === this.audio) {
+          const us = p.sample.pts / 0.048; if (firstAudioUs === null || us < firstAudioUs) firstAudioUs = us; }
+        const at = this.audioUsAt(cut);
+        if (at !== null && (firstAudioUs === null || at < firstAudioUs)) firstAudioUs = at;
+        this.aCut = cut;
+        const flushing = this.aenc.flush().catch(() => {});   // push out sound still inside the encoder (dropped above)
+        this.aFlush = flushing;
+      }
+      this.pending = this.pending.filter(p => p.capT < cut);
+      // close the gap so playback continues seamlessly from the last kept frame
+      const kept = this.vLog.filter(f => f.capT < cut);
+      this.lastTs = kept.length ? kept[kept.length - 1].ts : -1;
+      this.vLog = kept;
+      this.pauseAt = cut;
+      if (firstAudioUs !== null) this.aSamples = Math.floor(firstAudioUs * 0.048 / 960) * 960;   // whole 20 ms packets
+      this.lastKey = -1e12;                                   // first frame after the ad is a keyframe
+    }
+    resume(){
+      if (this.state !== 'paused') return;
+      this.pausedMs += performance.now() - this.pauseAt;
+      this.resumedAt = performance.now();
+      const clear = () => { this.aCut = null; };
+      if (this.aFlush) this.aFlush.then(clear); else clear();
+      this.aFlush = null;
+      this.state = 'recording';
+    }
+
+    async stop(){
+      if (this.state === 'inactive') return;
+      this.state = 'inactive';
+      try { await this.venc.flush(); } catch(e){}
+      this.venc.close();
+      if (this.aenc) { try { await this.aenc.flush(); } catch(e){} this.aenc.close(); }
+      if (this.aproc) { this.aproc.onaudioprocess = null; this.asrc.disconnect(); this.aproc.disconnect(); }
+      if (this.actx) this.actx.close();
+      this.release(Infinity);
+      if (!this.writer && !this.wantWriter) return null;
+      const result = await this.detachWriter();
+      this.o.onstop && this.o.onstop(result);
+      return result;
+    }
+  }
+  WCRecorder.available = available;
+  WCRecorder.BrowserSink = BrowserSink;
+  WCRecorder.NativeSink = NativeSink;
+  WCRecorder.LOOKBEHIND = 800;          // ms of encoded data held back so ad starts can be cut out
+  return WCRecorder;
+})();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const video = $('preview'), overlay = $('overlay'), octx = overlay.getContext('2d');
+  const work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
+  const native = window.adskipNative || null;
+  const isFirefox = /firefox/i.test(navigator.userAgent);
+  const nativeLinux = !!native && /linux/i.test(navigator.platform || navigator.userAgent);
+
+  const TEMPLATE_MAX = 48;   // template's longest side in px (detection resolution)
+  const SEARCH_PAD = 6;      // how far (in template px) the badge may drift and still match
+  const ON_HITS = 2;         // consecutive hits before we call it an ad (~0.25s)
+  const TICK_MS = 125;
+  const QUALITY_BPP = { standard: 0.06, high: 0.1, max: 0.16 };   // bits per pixel per frame
+
+  let stream = null, recorder = null, chunks = [], imageCapture = null, mrSink = null, mrChain = null;
+  let markers = [];          // loaded below, once the settings store exists
+  let sel = null, dragging = false, dragStart = null;
+  let adActive = false, hitStreak = 0, lastHitAt = 0, firstHitAt = 0, adCutFrom = 0, manualPaused = false;
+  let recSeconds = 0, skipSeconds = 0, adCount = 0, adStart = 0, lastTick = 0;
+  let stillFor = 0, lastSig = null, sigClock = 0, recBitrate = 0;
+  let logEntries = [];
+  let detectBusy = false;
+  let mode = 'videos', hudPrev = null, hud = { fps: 0, rate: 0 };
+
+  // ---------- helpers ----------
+  const pad2 = n => String(n).padStart(2, '0');
+  const fmt = s => { s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+    return (h ? h + ':' + pad2(m) : m) + ':' + pad2(x); };
+  const fmtClock = s => { s = Math.floor(s); return Math.floor(s/3600) + ':' + pad2(Math.floor(s%3600/60)) + ':' + pad2(s%60); };
+  const fmtBytes = b => b >= 1e12 ? (b/1e12).toFixed(1) + ' TB' : b >= 1e9 ? (b/1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b/1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b/1e3)) + ' KB';
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const showErr = msg => { const e = $('err'); e.textContent = msg || ''; e.style.display = msg ? 'block' : 'none'; };
+  const threshold = () => parseFloat($('thr').value);
+  const resumeDelay = () => parseFloat($('resume').value) * 1000;
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem('adskip.' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+    set(k, v){ try { localStorage.setItem('adskip.' + k, JSON.stringify(v)); } catch(e){} }
+  };
+
+  markers = loadMarkers();
+
+  function toast(msg, kind = 'info', actions = [], ms = 6000){
+    const t = document.createElement('div'); t.className = 'toast ' + kind;
+    const m = document.createElement('div'); m.className = 'msg'; m.textContent = msg; t.append(m);
+    for (const a of actions) {
+      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = a.label;
+      b.onclick = () => { a.fn(); t.remove(); }; t.append(b);
+    }
+    const x = document.createElement('button'); x.className = 'icon-btn'; x.textContent = '✕'; x.title = 'Dismiss'; x.onclick = () => t.remove(); t.append(x);
+    $('toasts').append(t);
+    if (ms) setTimeout(() => t.remove(), ms);
+    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+  }
+
+  // ---------- tabs ----------
+  function showTab(name){
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+    if (name === 'library') refreshLibrary();
+    if (name === 'record') requestAnimationFrame(drawOverlay);
+  }
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => showTab(t.dataset.tab));
+  ['chipFormat', 'chipQuality', 'chipStop'].forEach(id => $(id).onclick = () => showTab('settings'));
+
+  // ---------- markers storage ----------
+  function saveMarkers(){
+    store.set('markers', markers.map(m => ({ ...m, data: Array.from(m.data), tz: undefined, tnorm: undefined, score: undefined })));
+  }
+  function loadMarkers(){
+    try { return store.get('markers', []).map(m => ({ on: true, ...m, data: Float32Array.from(m.data), score: 0 })); }
+    catch(e){ return []; }
+  }
+
+  // Map between the on-screen preview and real video pixels (object-fit: contain)
+  function videoBox(){
+    const r = overlay.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh || !r.width) return null;
+    const s = Math.min(r.width / vw, r.height / vh);
+    return { s, ox: (r.width - vw*s)/2, oy: (r.height - vh*s)/2, vw, vh, r };
+  }
+  function toVideo(clientX, clientY){
+    const b = videoBox(); if (!b) return null;
+    return { x: Math.max(0, Math.min(b.vw, (clientX - b.r.left - b.ox) / b.s)),
+             y: Math.max(0, Math.min(b.vh, (clientY - b.r.top  - b.oy) / b.s)) };
+  }
+
+  // ---------- frame pump (reads every frame straight from the capture; works in background) ----------
+  let latestFrame = null, pumpReader = null;
+  let crop = store.get('crop', null);     // {fx,fy,fw,fh} as fractions of the shared surface, or null
+  let cropOut = null;                     // {canvas, ctx, w, h, track} while recording through a canvas
+  const frameSize = f => ({ w: f.displayWidth || f.videoWidth || f.width, h: f.displayHeight || f.videoHeight || f.height });
+
+  function startPump(track){
+    stopPump();
+    if (!('MediaStreamTrackProcessor' in window)) return;
+    try {
+      const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+      pumpReader = reader;
+      (async () => {
+        while (pumpReader === reader) {
+          let r; try { r = await reader.read(); } catch(e) { break; }
+          if (r.done) break;
+          drawCrop(r.value);
+          if (engine && engine.o.frameDriven) engine.addFrame(r.value);   // every frame, for smooth motion
+          if (latestFrame) latestFrame.close();
+          latestFrame = r.value;
+        }
+      })();
+    } catch(e) { pumpReader = null; }
+  }
+  function stopPump(){
+    if (pumpReader) { try { pumpReader.cancel(); } catch(e){} pumpReader = null; }
+    if (latestFrame) { latestFrame.close(); latestFrame = null; }
+  }
+  // Draw the recorded area of a frame, scaled to the output size
+  function drawArea(ctx, src, cw, ch){
+    const { w: fw, h: fh } = frameSize(src); if (!fw) return;
+    if (crop) ctx.drawImage(src, crop.fx*fw, crop.fy*fh, crop.fw*fw, crop.fh*fh, 0, 0, cw, ch);
+    else ctx.drawImage(src, 0, 0, cw, ch);
+  }
+  function drawCrop(src){ if (cropOut) drawArea(cropOut.ctx, src, cropOut.w, cropOut.h); }
+
+  // Returns a frame the caller may close() when done
+  async function grabFrame(){
+    if (latestFrame) return latestFrame.clone();
+    if (imageCapture) { try { return await imageCapture.grabFrame(); } catch(e) {} }
+    return video.videoWidth ? video : null;
+  }
+
+  function setCropFromSel(){
+    if (!sel || !video.videoWidth) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    crop = { fx: sel.x/vw, fy: sel.y/vh, fw: sel.w/vw, fh: sel.h/vh };
+    sel = null; store.set('crop', crop); updateSelUI();
+    toast('Only the selected area will be recorded.', 'ok', [], 3500);
+  }
+  const even = n => Math.max(2, Math.round(n/2)*2);   // H.264 needs even dimensions
+  const isRecording = () => !!recorder && recorder.state !== 'inactive';
+
+  // Output size: the recorded area, scaled down to the "Largest size" setting
+  function outputSize(){
+    const fullW = video.videoWidth, fullH = video.videoHeight;
+    if (!fullW) return null;
+    let w = crop ? crop.fw * fullW : fullW, h = crop ? crop.fh * fullH : fullH;
+    const max = +$('maxSize').value;
+    if (max) { const k = Math.min(1, (max * 16/9) / w, max / h); w *= k; h *= k; }
+    return { w: even(w), h: even(h), scaled: !!max && (even(w) !== even(crop ? crop.fw * fullW : fullW)) };
+  }
+  const fps = () => +$('fps').value;
+  const bitrateFor = (w, h) => Math.min(40e6, Math.max(1.5e6, Math.round(w * h * fps() * QUALITY_BPP[$('quality').value])));
+
+  // Crop a region of the frame, scale it, return grayscale pixels
+  function grayRegion(src, sx, sy, sw, sh, dw, dh){
+    work.width = dw; work.height = dh;
+    wctx.drawImage(src, sx, sy, sw, sh, 0, 0, dw, dh);
+    const px = wctx.getImageData(0, 0, dw, dh).data, g = new Float32Array(dw*dh);
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299*px[j] + 0.587*px[j+1] + 0.114*px[j+2];
+    return g;
+  }
+
+  // ---------- markers ----------
+  const overlapRatio = (a, b) => {
+    const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    const inter = ix * iy; return inter / (a.w * a.h + b.w * b.h - inter);
+  };
+  async function addMarker(){
+    if (!sel) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const dup = markers.find(m => overlapRatio(sel, { x: m.x * vw / m.vw, y: m.y * vh / m.vh, w: m.w * vw / m.vw, h: m.h * vh / m.vh }) > 0.6 && m.score >= threshold());
+    if (dup) { toast(`That spot is already covered by "${dup.name}", and it's matching right now.`, 'warn'); sel = null; updateSelUI(); return; }
+    const frame = await grabFrame(); if (!frame) return;
+    const w = sel.w, h = sel.h;
+    const scale = TEMPLATE_MAX / Math.max(w, h);
+    const tw = Math.max(4, Math.round(w*scale)), th = Math.max(4, Math.round(h*scale));
+    const data = grayRegion(frame, sel.x, sel.y, w, h, tw, th);
+    if (frame.close) frame.close();
+    // reject flat regions — nothing to match on
+    let mean = 0; for (const v of data) mean += v; mean /= data.length;
+    let varc = 0; for (const v of data) varc += (v-mean)*(v-mean); varc /= data.length;
+    if (varc < 40) { showErr('That box is almost a solid color, so there is nothing to recognize. Select a box that has the "Ad" text or the Skip button in it.'); return; }
+    showErr('');
+    let n = markers.length + 1; while (markers.some(m => m.name === 'Ad marker ' + n)) n++;
+    markers.push({ id: Date.now(), name: 'Ad marker ' + n, on: true, x: sel.x, y: sel.y, w, h, tw, th, scale, vw, vh, data, score: 0 });
+    sel = null; saveMarkers(); renderMarkers(); updateSelUI();
+    $('guide').open = false;
+    toast('Ad marker saved. Its bar fills up while an ad is showing.', 'ok', [], 4000);
+  }
+
+  function renderMarkers(){
+    const box = $('markers'); box.innerHTML = '';
+    $('markerCount').hidden = !markers.length; $('markerCount').textContent = markers.filter(m => m.on).length + ' on';
+    if (!markers.length) { box.innerHTML = '<p class="hint" style="margin:0 0 4px">No markers yet. Until you add one, only Pause works.</p>'; return; }
+    markers.forEach(m => {
+      const el = document.createElement('div'); el.className = 'marker' + (m.on ? '' : ' off');
+      const c = document.createElement('canvas'); c.width = m.tw; c.height = m.th;
+      const cx = c.getContext('2d'), img = cx.createImageData(m.tw, m.th);
+      m.data.forEach((v, i) => { img.data[i*4] = img.data[i*4+1] = img.data[i*4+2] = v; img.data[i*4+3] = 255; });
+      cx.putImageData(img, 0, 0);
+      const mid = document.createElement('div'); mid.style.minWidth = '0';
+      const name = document.createElement('input'); name.className = 'mname'; name.value = m.name; name.title = 'Click to rename';
+      name.onchange = () => { m.name = name.value.trim() || m.name; name.value = m.name; saveMarkers(); };
+      name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
+      const sc = document.createElement('div'); sc.className = 'mscore'; sc.innerHTML = `match <span data-s="${m.id}">—</span>`;
+      const meter = document.createElement('div'); meter.className = 'meter';
+      meter.innerHTML = `<i data-m="${m.id}"></i><div class="th" style="left:${threshold()*100}%"></div>`;
+      mid.append(name, sc, meter);
+      const tog = document.createElement('input'); tog.type = 'checkbox'; tog.className = 'mini-switch'; tog.checked = m.on;
+      tog.title = m.on ? 'On: used to detect ads' : 'Off: ignored';
+      tog.onchange = () => { m.on = tog.checked; m.score = 0; saveMarkers(); renderMarkers(); };
+      const del = document.createElement('button'); del.className = 'icon-btn'; del.textContent = '✕'; del.title = 'Delete marker';
+      del.onclick = () => {
+        const i = markers.indexOf(m); markers.splice(i, 1); saveMarkers(); renderMarkers();
+        toast(`Deleted "${m.name}".`, 'info', [{ label: 'Undo', fn: () => { markers.splice(i, 0, m); saveMarkers(); renderMarkers(); } }]);
+      };
+      el.append(c, mid, tog, del); box.append(el);
+    });
+  }
+
+  // Normalized cross-correlation, searching a small window so the badge can shift a little
+  function matchMarker(frame, m){
+    const { w: fw, h: fh } = frameSize(frame);
+    const kx = fw / m.vw, ky = fh / m.vh;      // rescale stored coords if the shared surface changed size
+    const x = m.x*kx, y = m.y*ky, w = m.w*kx, h = m.h*ky;
+    const s = m.tw / w;                       // source px -> template px
+    const padSrc = SEARCH_PAD / s;
+    const sx = Math.max(0, x - padSrc), sy = Math.max(0, y - padSrc);
+    const ex = Math.min(fw, x + w + padSrc), ey = Math.min(fh, y + h + padSrc);
+    const dw = Math.max(m.tw, Math.round((ex-sx)*s)), dh = Math.max(m.th, Math.round((ey-sy)*s));
+    const S = grayRegion(frame, sx, sy, ex-sx, ey-sy, dw, dh);
+    const T = m.data, n = T.length;
+    if (!m.tz) { // cache zero-mean template
+      let mt = 0; for (const v of T) mt += v; mt /= n;
+      m.tz = new Float32Array(n); let nt = 0;
+      for (let i = 0; i < n; i++) { m.tz[i] = T[i]-mt; nt += m.tz[i]*m.tz[i]; }
+      m.tnorm = Math.sqrt(nt);
+    }
+    const tz = m.tz, tw = m.tw, th = m.th;
+    let best = -1;
+    for (let oy = 0; oy <= dh - th; oy++) {
+      for (let ox = 0; ox <= dw - tw; ox++) {
+        let sum = 0, sum2 = 0, cross = 0;
+        for (let r = 0; r < th; r++) {
+          const row = (oy + r) * dw + ox, trow = r * tw;
+          for (let c = 0; c < tw; c++) { const p = S[row + c]; sum += p; sum2 += p*p; cross += p * tz[trow + c]; }
+        }
+        const varP = sum2 - sum*sum/n;
+        if (varP < 1e-3) continue;
+        const ncc = cross / (Math.sqrt(varP) * m.tnorm);
+        if (ncc > best) best = ncc;
+      }
+    }
+    return Math.max(0, best);
+  }
+
+  // Tiny grayscale fingerprint of the recorded area: used to notice a frozen or black picture
+  function areaSignature(frame){
+    const { w: fw, h: fh } = frameSize(frame); if (!fw) return null;
+    const c = crop || { fx: 0, fy: 0, fw: 1, fh: 1 };
+    return grayRegion(frame, c.fx*fw, c.fy*fh, c.fw*fw, c.fh*fh, 32, 18);
+  }
+
+  // ---------- detection loop ----------
+  async function detect(){
+    if (detectBusy || !stream) return;
+    detectBusy = true;
+    try {
+      const now = performance.now();
+      const dt = lastTick ? (now - lastTick)/1000 : 0; lastTick = now;
+      const recording = isRecording() && recorder.state === 'recording';
+      if (isRecording()) { if (recording) recSeconds += dt; else if (adActive && mode === 'videos') skipSeconds += dt; }
+      if (recorder && recorder.fatal) stopRecording();
+      updateMeter(dt);
+
+      let hit = false;
+      const active = mode === 'videos' ? markers.filter(m => m.on) : [];   // games have no ads: skip the work
+      const needSig = recording && +$('stopStill').value > 0 && now - sigClock >= 1000;
+      if (active.length || needSig) {
+        const frame = await grabFrame();
+        if (frame) {
+          for (const m of active) { m.score = matchMarker(frame, m); if (m.score >= threshold()) hit = true; }
+          if (needSig) {
+            const sig = areaSignature(frame), secs = (now - sigClock) / 1000; sigClock = now;
+            if (sig && lastSig) {
+              let d = 0; for (let i = 0; i < sig.length; i++) d += Math.abs(sig[i] - lastSig[i]);
+              stillFor = d / sig.length < 1.2 ? stillFor + secs : 0;
+            }
+            lastSig = sig;
+          }
+          if (frame.close) frame.close();
+        }
+      }
+      if (!recording) { if (!isRecording()) stillFor = 0; }
+      hitStreak = hit ? hitStreak + 1 : 0;
+      if (hit) lastHitAt = now;
+      if (hitStreak === 1) firstHitAt = now;           // the ad appeared at most one check before this
+
+      updateHud();
+      if (!adActive && hitStreak >= ON_HITS) {
+        adActive = true; adStart = Date.now(); if (isRecording()) adCount++;
+        adCutFrom = firstHitAt - TICK_MS - 60;          // cut from just before the ad could first have shown
+        addLog('Ad started');
+      } else if (adActive && !hit && now - lastHitAt >= resumeDelay()) {
+        adActive = false;
+        addLog('Ad ended', (Date.now() - adStart)/1000);
+      }
+      applyPauseState();
+      checkAutoStop();
+      updateUI();
+    } finally { detectBusy = false; }
+  }
+
+  function checkAutoStop(){
+    if (!isRecording() || saving) return;
+    const limit = +$('stopAfter').value * 60, still = +$('stopStill').value * 60;
+    if (limit && recSeconds >= limit) stopRecording(`Stopped automatically after ${fmt(limit)}, as set in Settings.`);
+    else if (still && stillFor >= still) stopRecording(`The picture hadn't changed for ${fmt(still)}, so the video seems to have ended. Recording stopped and saved.`);
+  }
+
+  function applyPauseState(){
+    const adPause = mode === 'videos' && $('auto').checked && adActive;
+    if (engine) {         // the MP4 engine pauses for ads even between recordings (keeps ads out of Instant Replay too)
+      const want = adPause || (isRecording() && manualPaused);
+      // it can also cut out the moment between the ad appearing and being detected
+      if (want && engine.state === 'recording') { if (adPause && !manualPaused) engine.pause(adCutFrom); else engine.pause(); }
+      else if (!want && engine.state === 'paused') engine.resume();
+    }
+    if (recorder && !recorder.isWC && recorder.state !== 'inactive') {
+      const want = manualPaused || adPause;
+      if (want && recorder.state === 'recording') recorder.pause();
+      else if (!want && recorder.state === 'paused') recorder.resume();
+    }
+  }
+
+  // Live performance readout: frames per second actually encoded, dropped frames, bitrate, encoder
+  function updateHud(){
+    if (!engine) { $('hud').hidden = true; hudPrev = null; return; }
+    const now = performance.now(), st = engine.stats;
+    if (!hudPrev) hudPrev = { t: now, enc: st.encoded, bytes: st.bytes };
+    else if (now - hudPrev.t >= 1000) {
+      const dt = (now - hudPrev.t) / 1000;
+      hud = { fps: (st.encoded - hudPrev.enc) / dt, rate: (st.bytes - hudPrev.bytes) * 8 / dt };
+      hudPrev = { t: now, enc: st.encoded, bytes: st.bytes };
+    }
+    $('hud').hidden = false;
+    const target = fps(), paused = engine.state === 'paused';
+    $('hudFps').textContent = paused ? 'paused' : `${Math.round(hud.fps)} / ${target} fps`;
+    $('hudFps').className = paused ? '' : hud.fps >= target * 0.9 ? 'good' : hud.fps >= target * 0.6 ? '' : 'bad';
+    $('hudDrop').textContent = st.dropped; $('hudDrop').className = st.dropped ? 'bad' : 'good';
+    $('hudRate').textContent = hud.rate ? (hud.rate / 1e6).toFixed(1) + ' Mbps' : '—';
+    $('hudEnc').textContent = (engine.hw ? 'graphics card' : 'processor') + ' · ' + (engine.vkind === 'avc' ? 'H.264' : 'VP9');
+    $('hudSize').textContent = `${engine.video.width} × ${engine.video.height}`;
+  }
+
+  function addLog(what, dur){
+    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const at = isRecording() ? ` <span style="color:var(--faint)">at ${fmt(recSeconds)}</span>` : '';
+    logEntries.unshift(`<b>${t}</b> — ${esc(what)}${dur != null ? ` (${fmt(dur)})` : ''}${at}`);
+    $('log').innerHTML = logEntries.slice(0, 150).map(e => `<div>${e}</div>`).join('');
+  }
+
+  // A worker keeps ticking at full speed even when this window is in the background
+  const ticker = new Worker(URL.createObjectURL(new Blob(
+    [`let id = setInterval(() => postMessage(0), 33); onmessage = e => { clearInterval(id); id = setInterval(() => postMessage(0), e.data); };`],
+    { type: 'text/javascript' })));
+  const setTickRate = () => ticker.postMessage(fps() >= 60 ? 15 : 33);
+  let lastDetect = 0;
+  ticker.onmessage = () => {
+    if (!pumpReader && cropOut && video.videoWidth) drawCrop(video);   // fallback for browsers without a frame pump
+    if (engine) engine.tick();
+    const now = performance.now();
+    if (now - lastDetect >= TICK_MS) { lastDetect = now; detect(); }
+  };
+
+  // ---------- UI ----------
+  function updateUI(){
+    const st = $('status'), isRec = isRecording();
+    st.className = '';
+    let text = stream ? 'Ready' : 'Not sharing';
+    if (stream) st.classList.add('ready');
+    if (saving) text = 'Saving…';
+    else if (isRec) {
+      if (recorder.state === 'recording') { st.className = 'rec'; text = 'Recording'; }
+      else if (adActive && $('auto').checked && !manualPaused) { st.className = 'ad'; text = 'Paused — ad playing'; }
+      else text = 'Paused';
+    } else if (adActive && mode === 'videos') { st.className = 'ad'; text = 'Ad on screen'; }
+    else if (engine && engine.ringSecs) text = 'Instant Replay on';
+    $('statusText').textContent = text;
+    $('adBanner').style.display = adActive && mode === 'videos' ? 'block' : 'none';
+    $('adBanner').textContent = isRec && $('auto').checked ? 'AD DETECTED — recording paused' : 'AD DETECTED';
+    $('stRec').textContent = fmt(recSeconds);
+    $('stSkip').textContent = fmt(skipSeconds);
+    $('stAds').textContent = adCount;
+    $('stHl').textContent = highlights.length;
+    $('stReplay').textContent = engine && engine.ringSecs ? fmt(Math.min(+$('replayLen').value, engine.ringSeconds)) + ' ready' : 'Off';
+    $('timer').textContent = fmtClock(recSeconds);
+    $('timer').classList.toggle('live', isRec && recorder.state === 'recording');
+    $('btnManual').textContent = manualPaused ? 'Resume' : 'Pause';
+    document.title = isRec ? `${recorder.state === 'recording' ? '● REC' : '❚❚'} ${fmtClock(recSeconds)} — ClipSkip`
+      : engine && engine.ringSecs ? '⟲ Replay on — ClipSkip' : 'ClipSkip';
+    // Instant Replay
+    const replayOn = mode === 'gameplay' && $('replayOn').checked;
+    const len = +$('replayLen').value, have = engine && engine.ringSecs ? Math.min(len, engine.ringSeconds) : 0;
+    $('btnReplay').hidden = !replayOn;
+    $('btnReplay').disabled = !engine || !engine.ringSecs || have < 1 || replaySaving;
+    $('btnReplay').textContent = replaySaving ? 'Saving…' : '⟲ Save replay';
+    $('btnHighlight').hidden = !isRec;
+    $('replayFill').style.width = (len ? have / len * 100 : 0).toFixed(1) + '%';
+    $('replayInfo').textContent = !useEngine() ? 'Instant Replay needs the MP4 format (Settings).'
+      : !$('replayOn').checked ? 'Off. Turn it on to save great moments after they happen.'
+      : !stream ? 'Starts as soon as you choose a screen.'
+      : !engine ? 'Starting…'
+      : `${fmt(have)} of ${fmt(len)} ready. Save it with Ctrl+Alt+S or the Save replay button.`;
+    if (native) native.setStatus({ recording: isRec, paused: isRec && recorder.state === 'paused', replay: !!(engine && engine.ringSecs), sharing: !!stream, time: fmtClock(recSeconds) });
+    // auto-stop countdown
+    const limit = +$('stopAfter').value * 60, still = +$('stopStill').value * 60;
+    const chip = $('chipStop');
+    if (isRec && still && stillFor >= 15) { chip.hidden = false; chip.textContent = `Picture still ${fmt(stillFor)} — stops at ${fmt(still)}`; }
+    else if (limit) { chip.hidden = false; chip.textContent = isRec ? `Stops in ${fmt(Math.max(0, limit - recSeconds))}` : `Stops after ${fmt(limit)}`; }
+    else if (still) { chip.hidden = false; chip.textContent = 'Stops when the video ends'; }
+    else chip.hidden = true;
+    for (const m of markers) {
+      const bar = document.querySelector(`[data-m="${m.id}"]`), lab = document.querySelector(`[data-s="${m.id}"]`);
+      if (bar) { bar.style.width = (m.on ? m.score * 100 : 0).toFixed(0) + '%'; bar.classList.toggle('hit', m.on && m.score >= threshold()); }
+      if (lab) lab.textContent = m.on ? m.score.toFixed(2) : 'off';
+    }
+    const hide = isRec && $('hidePreview').checked;
+    $('hiddenNote').hidden = !hide;
+    video.style.opacity = hide ? '0' : '';
+    drawOverlay();
+  }
+
+  function drawOverlay(){
+    const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    if (!r.width) return;
+    if (overlay.width !== Math.round(r.width*dpr) || overlay.height !== Math.round(r.height*dpr)) { overlay.width = Math.round(r.width*dpr); overlay.height = Math.round(r.height*dpr); }
+    octx.setTransform(dpr,0,0,dpr,0,0); octx.clearRect(0,0,r.width,r.height);
+    const b = videoBox(); if (!b || (isRecording() && $('hidePreview').checked)) return;
+    const label = (text, x, y, color) => {
+      octx.font = '600 11px system-ui'; const w = octx.measureText(text).width + 8;
+      const ty = y - 17 < b.oy ? y + 2 : y - 17;
+      octx.fillStyle = color; octx.fillRect(x, ty, w, 15);
+      octx.fillStyle = '#0b0d11'; octx.fillText(text, x + 4, ty + 11);
+    };
+    if (crop) {
+      const cx = b.ox + crop.fx*b.vw*b.s, cy = b.oy + crop.fy*b.vh*b.s, cw = crop.fw*b.vw*b.s, ch = crop.fh*b.vh*b.s;
+      octx.save();
+      octx.fillStyle = 'rgba(0,0,0,.55)'; octx.beginPath();
+      octx.rect(b.ox, b.oy, b.vw*b.s, b.vh*b.s); octx.rect(cx, cy, cw, ch); octx.fill('evenodd');
+      octx.strokeStyle = '#ef4444'; octx.lineWidth = 2; octx.strokeRect(cx, cy, cw, ch);
+      octx.restore();
+      label('Recording area', cx + cw - 96 > cx ? cx + cw - 96 : cx, cy + ch + 17 > b.oy + b.vh*b.s ? cy + 17 : cy + ch + 17, '#ef4444');
+    }
+    for (const m of mode === 'videos' ? markers : []) {      // ad markers only matter in Videos mode
+      if (!m.on) continue;
+      const kx = b.vw / m.vw, ky = b.vh / m.vh, color = m.score >= threshold() ? '#f59e0b' : '#60a5fa';
+      const x = b.ox + m.x*kx*b.s, y = b.oy + m.y*ky*b.s;
+      octx.save(); octx.strokeStyle = color; octx.lineWidth = 2; octx.strokeRect(x, y, m.w*kx*b.s, m.h*ky*b.s); octx.restore();
+      label(m.name, x, y, color);
+    }
+    if (sel) {
+      octx.save(); octx.strokeStyle = '#fff'; octx.lineWidth = 2; octx.setLineDash([5,4]);
+      octx.strokeRect(b.ox + sel.x*b.s, b.oy + sel.y*b.s, sel.w*b.s, sel.h*b.s); octx.restore();
+    }
+  }
+
+  function updateSelUI(){
+    const ok = !!sel && sel.w > 4 && sel.h > 4;
+    $('btnMark').disabled = !ok || !stream;
+    $('btnCrop').disabled = !ok || !stream || isRecording();
+    $('btnClearSel').disabled = !sel;
+    $('btnFull').disabled = !crop || isRecording();
+    $('selHint').textContent = !stream ? 'Share a screen first, then drag on the preview.'
+      : ok ? 'Use it as an ad marker (while the ad is showing), or as the area to record.' : 'Drag on the preview to select a region.';
+    const o = outputSize();
+    $('cropInfo').innerHTML = (crop ? 'Recording area: <b>selected box</b>' : 'Recording area: <b>whole screen</b>')
+      + (o ? ` · saved at ${o.w} × ${o.h}` : '');
+    updateEstimate();
+    drawOverlay();
+  }
+
+  overlay.addEventListener('pointerdown', e => {
+    if (!stream || e.button !== 0) return;
+    const p = toVideo(e.clientX, e.clientY); if (!p) return;
+    dragging = true; dragStart = p; sel = { x: p.x, y: p.y, w: 0, h: 0 };
+    overlay.setPointerCapture(e.pointerId);
+  });
+  overlay.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const p = toVideo(e.clientX, e.clientY); if (!p) return;
+    sel = { x: Math.min(p.x, dragStart.x), y: Math.min(p.y, dragStart.y), w: Math.abs(p.x - dragStart.x), h: Math.abs(p.y - dragStart.y) };
+    updateSelUI();
+  });
+  overlay.addEventListener('pointerup', () => { dragging = false; if (sel && (sel.w < 5 || sel.h < 5)) sel = null; updateSelUI(); });
+  new ResizeObserver(() => drawOverlay()).observe(overlay);
+
+  // ---------- capture ----------
+  async function shareScreen(){
+    if (isRecording()) return;
+    showErr('');
+    try {
+      if (engine) await stopEngine();          // a new screen means a new engine (and an empty replay buffer)
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null; stopPump();
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: fps() }, audio: true, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', systemAudio: 'include'
+        });
+      } catch (e) {
+        if (e.name !== 'TypeError' && e.name !== 'NotSupportedError') throw e;
+        // Firefox can't share sound with the screen: ask for video only
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: fps() } });
+      }
+    } catch (e) {
+      if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') showErr('Could not start screen capture: ' + e.message + (native ? '' : '. Use desktop Chrome, Edge or Firefox, and open this file directly in the browser.'));
+      updateUI(); return;
+    }
+    const vt = stream.getVideoTracks()[0];
+    imageCapture = ('ImageCapture' in window) ? new ImageCapture(vt) : null;
+    startPump(vt);
+    video.srcObject = stream;
+    video.onloadedmetadata = () => { updateSelUI(); syncEngine(); };
+    $('placeholder').style.display = 'none';
+    $('btnRec').disabled = false; $('btnShare').textContent = 'Change screen';
+    updateAudioHint();
+    vt.addEventListener('ended', () => {
+      if (isRecording()) stopRecording('Screen sharing ended, so the recording was stopped and saved.');
+      stopPump(); stream = null; imageCapture = null; video.srcObject = null;
+      $('placeholder').style.display = ''; $('btnRec').disabled = true; $('btnShare').textContent = 'Choose screen';
+      updateSelUI(); updateUI();
+      if (!isRecording() && !saving) syncEngine();
+    });
+    updateSelUI(); updateUI();
+  }
+  $('btnShare').onclick = shareScreen;
+  $('btnShareBig').onclick = shareScreen;
+
+  // ---------- sound: game/video sound + microphone, mixed into one track ----------
+  let diskOK = false;
+  try { navigator.storage.getDirectory().then(() => { diskOK = true; }, () => {}); } catch(e) {}
+  const gameVol = () => +$('gameVol').value / 100, micVol = () => +$('micVol').value / 100;
+
+  async function refreshAudioDevices(){
+    let devs = [];
+    try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label); } catch(e){}
+    for (const id of ['audioSrc', 'micSrc']) {
+      const s = $(id), cur = s.value;
+      [...s.options].filter(o => o.value.startsWith('dev:')).forEach(o => o.remove());
+      for (const d of devs) {
+        const mon = /monitor|stereo mix/i.test(d.label);
+        if (id === 'micSrc' && mon) continue;            // the microphone list only shows real microphones
+        const o = document.createElement('option'); o.value = 'dev:' + d.deviceId;
+        o.textContent = (mon ? '🔊 ' : '🎤 ') + d.label; s.append(o);
+      }
+      if ([...s.options].some(o => o.value === cur)) s.value = cur;
+    }
+    return devs;
+  }
+
+  function updateAudioHint(){
+    const v = $('audioSrc').value; let h = '';
+    if (v === 'screen' && stream && !stream.getAudioTracks().length)
+      h = 'The shared screen has no sound (Firefox and the Linux app never share it, and Chrome only does if you tick "Share audio"). Pick a device to record sound.';
+    else if (v === 'device' || (v.startsWith('dev:') && !/monitor|stereo mix/i.test($('audioSrc').selectedOptions[0]?.textContent || '')))
+      h = 'For the computer\'s own sound, choose a device named "Monitor of …" on Ubuntu, or "Stereo Mix" on Windows.';
+    $('audioHint').textContent = h;
+  }
+
+  async function openDevice(value, isMic){
+    const c = isMic ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                    : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (value.startsWith('dev:')) c.deviceId = { exact: value.slice(4) };
+    const s = await navigator.mediaDevices.getUserMedia({ audio: c });
+    return s.getAudioTracks()[0];
+  }
+
+  // The mixer combines the game/video sound and the microphone, each with its own volume,
+  // into the single sound track that gets recorded. It is never played through the speakers.
+  let mixer = null;
+  async function startMixer(){
+    stopMixer();
+    const opened = []; let game = null, mic = null;
+    const v = $('audioSrc').value, m = $('micSrc').value;
+    try {
+      if (v === 'screen') game = (stream && stream.getAudioTracks()[0]) || null;
+      else if (v !== 'none') { game = await openDevice(v, false); opened.push(game); }
+    } catch(e) { toast('Could not open the sound device (' + e.message + '). Recording without it.', 'warn'); }
+    try { if (m !== 'none') { mic = await openDevice(m, true); opened.push(mic); } }
+    catch(e) { toast('Could not open the microphone (' + e.message + ').', 'warn'); }
+    if (opened.length) refreshAudioDevices().then(() => {
+      // remember the exact device that "Microphone or system-sound device…" opened
+      const id = game && v === 'device' && game.getSettings().deviceId;
+      if (id && [...$('audioSrc').options].some(o => o.value === 'dev:' + id)) { $('audioSrc').value = 'dev:' + id; store.set('audio', $('audioSrc').value); }
+      updateAudioHint();
+    });
+    if (!game && !mic) return null;
+    const ctx = new AudioContext(); await ctx.resume().catch(() => {});
+    const dest = ctx.createMediaStreamDestination(), an = ctx.createAnalyser(); an.fftSize = 2048;
+    const add = (t, vol) => { const g = ctx.createGain(); g.gain.value = vol; ctx.createMediaStreamSource(new MediaStream([t])).connect(g); g.connect(dest); g.connect(an); return g; };
+    mixer = { ctx, an, opened, buf: new Float32Array(2048), silent: 0, warned: false, hasGame: !!game,
+              gGame: game ? add(game, gameVol()) : null, gMic: mic ? add(mic, micVol()) : null, track: dest.stream.getAudioTracks()[0] };
+    $('meterWrap').style.display = '';
+    return mixer.track;
+  }
+  function stopMixer(){
+    if (!mixer) return;
+    mixer.opened.forEach(t => t.stop()); mixer.ctx.close().catch(() => {}); mixer = null;
+    $('meterWrap').style.display = 'none';
+  }
+  for (const [id, gain] of [['gameVol', 'gGame'], ['micVol', 'gMic']]) {
+    const show = () => { $(id + 'Val').textContent = $(id).value + '%'; };
+    $(id).addEventListener('input', () => { show(); if (mixer && mixer[gain]) mixer[gain].gain.setTargetAtTime(+$(id).value / 100, mixer.ctx.currentTime, 0.02); });
+    $(id).addEventListener('change', () => store.set('set.' + id, $(id).value));
+    const saved = store.get('set.' + id, null); if (saved !== null) $(id).value = saved; show();
+  }
+
+  function updateMeter(dt){
+    if (!mixer) return;
+    mixer.an.getFloatTimeDomainData(mixer.buf);
+    let sum = 0; for (const v of mixer.buf) sum += v*v;
+    const db = 20 * Math.log10(Math.sqrt(sum / mixer.buf.length) + 1e-9);
+    $('meterBar').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)).toFixed(0) + '%';
+    if (isRecording() && recorder.state === 'recording' && db < -65) mixer.silent += dt; else mixer.silent = 0;
+    if (mixer.silent > 10 && !mixer.warned) {
+      mixer.warned = true;
+      const tip = 'No sound for 10 seconds. If there should be sound, check the Sound setting' + (nativeLinux || isFirefox ? ' (pick "Monitor of …").' : '.');
+      $('audioHint').textContent = tip; toast(tip, 'warn', [], 10000);
+    }
+  }
+
+  // ---------- recording formats ----------
+  const MIME = {
+    mp4: ['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4;codecs=vp9,opus','video/mp4'],
+    webm: ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+  };
+  const mrCanMp4 = () => !!window.MediaRecorder && MIME.mp4.some(m => MediaRecorder.isTypeSupported(m));
+  function pickMime(f){
+    const t = MIME[f].find(m => MediaRecorder.isTypeSupported(m));
+    if (t) return t;
+    return MIME[f === 'mp4' ? 'webm' : 'mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  }
+  const stampName = (ext, prefix = 'recording') => { const d = new Date();
+    return `${prefix}-${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}_${pad2(d.getHours())}-${pad2(d.getMinutes())}-${pad2(d.getSeconds())}.${ext}`; };
+
+  // ---------- the capture engine (MP4): feeds the recording file and Instant Replay ----------
+  let engine = null, engineStarting = null, engineKey = '';
+  const useEngine = () => $('fmt').value === 'mp4' && WCRecorder.available() && (native || diskOK || !mrCanMp4());
+  const replayWanted = () => mode === 'gameplay' && $('replayOn').checked && !!stream && useEngine();
+  function engineConfigKey(){
+    const o = outputSize();
+    return [o && o.w, o && o.h, fps(), $('quality').value, $('audioSrc').value, $('micSrc').value, JSON.stringify(crop), !!pumpReader].join('|');
+  }
+  // Where the recorded area sits inside a captured frame, if it can be handed to the encoder without copying
+  function zeroCopyRect(frame, w, h){
+    if (typeof VideoFrame === 'undefined' || !(frame instanceof VideoFrame)) return null;
+    const vr = frame.visibleRect || { x: 0, y: 0, width: frame.codedWidth, height: frame.codedHeight };
+    if (frame.displayWidth !== vr.width || frame.displayHeight !== vr.height) return null;   // scaled frames: draw instead
+    const c = crop || { fx: 0, fy: 0, fw: 1, fh: 1 };
+    let x = Math.floor(c.fx * vr.width), y = Math.floor(c.fy * vr.height);
+    x = Math.min(x, vr.width - w); y = Math.min(y, vr.height - h);
+    x -= x % 2; y -= y % 2;
+    if (x < 0 || y < 0 || x + w > vr.width || y + h > vr.height) return null;
+    return { x: vr.x + x, y: vr.y + y, width: w, height: h };
+  }
+  async function ensureEngine(){
+    if (engine) return engine;
+    if (engineStarting) return engineStarting;
+    engineStarting = (async () => {
+      const o = outputSize(); if (!o) throw new Error('the shared screen isn\'t ready yet');
+      const audioTrack = await startMixer();
+      const e = new WCRecorder({ width: o.w, height: o.h, bitrate: bitrateFor(o.w, o.h), fps: fps(), audioTrack,
+        frameDriven: !!pumpReader,
+        draw: (ctx, cw, ch, frame) => drawArea(ctx, frame || latestFrame || video, cw, ch),
+        zeroCopy: o.scaled ? null : f => zeroCopyRect(f, o.w, o.h) });
+      try { await e.start(); } catch(err) { stopMixer(); throw err; }
+      if (e.audioErr) toast('Recording without sound: ' + e.audioErr.message, 'warn');
+      engine = e; engineKey = engineConfigKey(); hudPrev = null;
+      if (window.ADSKIP_DEBUG) window.__engine = e;
+      engine.setRing(replayWanted() ? +$('replayLen').value : 0);
+      applyPauseState();
+      return e;
+    })();
+    try { return await engineStarting; } finally { engineStarting = null; }
+  }
+  async function stopEngine(){
+    const e = engine; if (!e) return;
+    engine = null;
+    try { await e.stop(); } catch(err) {}
+    stopMixer();
+  }
+  // Keep the engine running exactly when it's needed: Instant Replay on (between recordings)
+  let syncing = false, syncAgain = false;
+  async function syncEngine(){
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    try {
+      do {
+        syncAgain = false;
+        if (isRecording() || saving) break;
+        if (replayWanted()) {
+          if (engine && engineKey !== engineConfigKey()) await stopEngine();       // settings changed: restart
+          if (!engine) {
+            try { await ensureEngine(); addLog('Instant Replay on'); }
+            catch(err) { toast('Instant Replay could not start: ' + err.message, 'err'); $('replayOn').checked = false; store.set('set.replayOn', false); }
+          }
+          if (engine) { engine.setRing(+$('replayLen').value); $('guide').open = false; }
+        } else if (engine) { await stopEngine(); }
+      } while (syncAgain);
+    } finally { syncing = false; updateUI(); }
+  }
+
+  // ---------- recording ----------
+  let saving = false, highlights = [], replaySaving = false;
+  function makeFileRecorder(){
+    // the recording is a file fed by the running engine; pausing pauses the engine
+    return { isWC: true, truncated: false,
+      get state(){ return !engine || !engine.writing ? 'inactive' : engine.state === 'paused' ? 'paused' : 'recording'; },
+      get fatal(){ return engine && engine.fatal; } };
+  }
+  async function startRecording(){
+    if (!stream || isRecording() || saving) return;
+    showErr('');
+    $('btnRec').disabled = true;
+    chunks = []; recSeconds = 0; skipSeconds = 0; adCount = adActive && mode === 'videos' ? 1 : 0; stillFor = 0; lastSig = null; sigClock = 0;
+    highlights = []; logEntries = []; $('log').innerHTML = '';
+    const o = outputSize();
+    if (!o) { showErr('The shared screen isn\'t ready yet. Try again in a moment.'); $('btnRec').disabled = false; return; }
+
+    if (useEngine()) {
+      let sink = null;
+      try {
+        if (engine && engineKey !== engineConfigKey()) await stopEngine();
+        await ensureEngine();
+        sink = native ? await new WCRecorder.NativeSink(stampName('mp4')).open() : await new WCRecorder.BrowserSink().open();
+        engine.attachWriter(sink);
+        recorder = makeFileRecorder();
+      } catch (e) {
+        recorder = null; if (sink && sink.discard) sink.discard();
+        showErr('Recording failed to start: ' + e.message + '. Try WebM in Settings.'); $('btnRec').disabled = false; syncEngine(); updateUI(); return;
+      }
+    } else {
+      // WebM (or MP4 where the browser records it itself): the browser's own recorder
+      const audioTrack = await startMixer();
+      const mimeType = pickMime($('fmt').value);
+      if ($('fmt').value === 'mp4' && !mimeType.includes('mp4')) toast('This browser can only save WebM, so this recording will be WebM.', 'warn');
+      let videoTrack = stream.getVideoTracks()[0];
+      if (crop || o.scaled) {           // cropped or resized recordings go through a canvas of the output size
+        const canvas = document.createElement('canvas'); canvas.width = o.w; canvas.height = o.h;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        cropOut = { canvas, ctx, w: o.w, h: o.h };
+        drawCrop(latestFrame || video);
+        videoTrack = canvas.captureStream(fps()).getVideoTracks()[0];
+        cropOut.track = videoTrack;
+      }
+      const recStream = new MediaStream(audioTrack ? [videoTrack, audioTrack] : [videoTrack]);
+      try { recorder = new MediaRecorder(recStream, mimeType ? { mimeType, videoBitsPerSecond: bitrateFor(o.w, o.h) } : undefined); }
+      catch (e) { showErr('Recording is not supported here: ' + e.message); cleanupCrop(); stopMixer(); $('btnRec').disabled = false; return; }
+      const type = (recorder.mimeType || mimeType || 'video/webm').split(';')[0];
+      if (native) {   // desktop: write each piece straight into the file
+        mrSink = await new WCRecorder.NativeSink(stampName(type.includes('mp4') ? 'mp4' : 'webm')).open();
+        mrChain = Promise.resolve();
+        recorder.ondataavailable = e => { if (e.data && e.data.size) { const d = e.data; mrChain = mrChain.then(async () => mrSink.write(new Uint8Array(await d.arrayBuffer()))); } };
+        recorder.onstop = async () => { await mrChain; const r = await mrSink.finish(null); mrSink = null; finishRecording(r); };
+      } else {
+        recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+        recorder.onstop = () => finishRecording({ blob: new Blob(chunks, { type }) });
+      }
+      recorder.start(1000);
+    }
+    updateAudioHint();
+    lastTick = performance.now();
+    applyPauseState();
+    $('btnRec').hidden = true; $('btnStop').hidden = false; $('btnStop').disabled = false;
+    $('btnManual').disabled = false; $('btnShare').disabled = true;
+    ['fmt', 'fps', 'quality', 'maxSize', 'audioSrc', 'micSrc'].forEach(id => $(id).disabled = true);
+    document.querySelectorAll('.mode').forEach(b => b.disabled = true);
+    updateSelUI();
+    addLog(adActive && mode === 'videos' ? 'Recording started (ad on screen, so paused)' : 'Recording started');
+    $('guide').open = false;
+    if (native) refreshLibrary();
+    updateUI();
+  }
+
+  async function stopRecording(note){
+    if (!isRecording() || saving) return;
+    saving = true;
+    $('btnStop').disabled = true;
+    if (note) toast(note, 'info', [], 10000);
+    updateUI();
+    if (recorder.isWC) {
+      const e = engine;
+      manualPaused = false;
+      try {
+        let r;
+        if (replayWanted()) { r = await e.detachWriter(); applyPauseState(); }   // keep Instant Replay running
+        else { engine = null; r = await e.stop(); stopMixer(); }
+        recorder.truncated = !!e.truncated;
+        if (!r) throw new Error('no video frames were recorded');
+        finishRecording(r);
+      } catch (err) {
+        showErr('Could not save the recording: ' + err.message);
+        recorder = null; resetAfterRecording();
+      }
+    } else { if (recorder.state === 'paused') recorder.resume(); recorder.stop(); }
+  }
+  function toggleRecording(){ if (isRecording()) stopRecording(); else if (stream) startRecording(); else toast('Choose a screen to record first.', 'warn', [{ label: 'Choose screen', fn: shareScreen }]); }
+  function togglePause(){
+    if (!isRecording()) return;
+    manualPaused = !manualPaused; addLog(manualPaused ? 'Paused' : 'Resumed'); applyPauseState(); updateUI();
+  }
+  $('btnRec').onclick = startRecording;
+  $('btnStop').onclick = () => stopRecording();
+  $('btnManual').onclick = togglePause;
+  function cleanupCrop(){ if (cropOut && cropOut.track) cropOut.track.stop(); cropOut = null; }
+
+  function resetAfterRecording(){
+    saving = false; manualPaused = false;
+    cleanupCrop();
+    if (!engine) stopMixer();
+    $('btnRec').hidden = false; $('btnRec').disabled = !stream; $('btnStop').hidden = true;
+    $('btnManual').disabled = true; $('btnShare').disabled = false;
+    ['fmt', 'fps', 'quality', 'maxSize', 'audioSrc', 'micSrc'].forEach(id => $(id).disabled = false);
+    document.querySelectorAll('.mode').forEach(b => b.disabled = false);
+    updateSelUI(); updateUI();
+    syncEngine();
+  }
+
+  // Offer a finished file: desktop already saved it; browsers download it
+  function deliverBlob(blob, prefix){
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm', name = stampName(ext, prefix);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    a.innerHTML = `⬇ ${esc(name)}<span>${fmtBytes(blob.size)}</span>`;
+    a.addEventListener('click', () => { a.dataset.saved = '1'; });
+    $('recs').prepend(a);
+    a.click();                                   // straight to the Downloads folder
+    renderSessionLibrary();
+    return name;
+  }
+
+  // result: { file, name, size } (desktop: already saved) or { blob } (browser: download it)
+  function finishRecording(result){
+    const truncated = recorder && recorder.truncated;
+    if (truncated) showErr('Your disk filled up, so the recording stopped early. Everything up to that point was saved.');
+    const parts = [`${fmt(recSeconds)} recorded`];
+    if (mode === 'videos') parts.push(`${adCount} ad break${adCount === 1 ? '' : 's'} cut`);
+    if (highlights.length) parts.push(`${highlights.length} highlight${highlights.length === 1 ? '' : 's'}`);
+    const summary = parts.join(' · ');
+    if (result.file) {
+      if (highlights.length) native.writeHighlights(result.file, highlights).catch(() => {});
+      addLog('Saved ' + result.name);
+      toast(`Saved "${result.name}" (${summary}).`, 'ok', [
+        { label: 'Play', fn: () => openPlayer({ name: result.name, path: result.file, highlights: highlights.slice() }) },
+        { label: 'Show in folder', fn: () => native.showFile(result.file) }], 12000);
+      if (!document.hasFocus()) native.notify('Recording saved', `${result.name} (${summary})`);
+      refreshLibrary();
+    } else {
+      const name = deliverBlob(result.blob, 'recording');
+      addLog('Saved to Downloads');
+      if (highlights.length) addLog('Highlights: ' + highlights.map(h => fmt(h.t)).join(', '));
+      toast(`Saved "${name}" to your Downloads folder (${summary}).`, 'ok', [{ label: 'Library', fn: () => showTab('library') }], 10000);
+    }
+    recorder = null;
+    resetAfterRecording();
+  }
+
+  // ---------- Instant Replay & highlights ----------
+  async function saveReplay(){
+    if (!engine || !engine.ringSecs) {
+      toast(mode === 'gameplay' ? 'Instant Replay is off. Turn it on in the Instant Replay panel.' : 'Instant Replay is part of Gameplay mode.', 'warn',
+            mode === 'gameplay' ? [] : [{ label: 'Switch to Gameplay', fn: () => setMode('gameplay', true) }]);
+      return;
+    }
+    if (replaySaving) return;
+    replaySaving = true; updateUI();
+    let sink = null;
+    try {
+      const secs = Math.min(engine.ringSeconds + WCRecorder.LOOKBEHIND / 1000, +$('replayLen').value);
+      sink = native ? await new WCRecorder.NativeSink(stampName('mp4', 'replay')).open() : await new WCRecorder.BrowserSink().open();
+      const r = await engine.saveClip(sink);
+      addLog(`Replay saved (${fmt(secs)})`);
+      if (r.file) {
+        toast(`Saved the last ${fmt(secs)} as "${r.name}".`, 'ok', [
+          { label: 'Play', fn: () => openPlayer({ name: r.name, path: r.file }) },
+          { label: 'Show in folder', fn: () => native.showFile(r.file) }], 9000);
+        if (!document.hasFocus()) native.notify('Instant Replay saved', `The last ${fmt(secs)}: ${r.name}`);
+        refreshLibrary();
+      } else {
+        const name = deliverBlob(r.blob, 'replay');
+        toast(`Saved the last ${fmt(secs)} as "${name}" in your Downloads folder.`, 'ok', [], 8000);
+      }
+    } catch(e) { toast('Could not save the replay: ' + e.message, 'err'); }
+    finally { replaySaving = false; updateUI(); }
+  }
+  function addHighlight(){
+    if (!isRecording()) { toast('Highlights are marked while recording.', 'warn', [], 3000); return; }
+    const h = { t: recSeconds, label: 'Highlight ' + (highlights.length + 1) };
+    highlights.push(h);
+    addLog('★ ' + h.label);
+    toast(`★ ${h.label} at ${fmt(h.t)}`, 'ok', [], 2500);
+    if (native && !document.hasFocus()) native.notify('★ ' + h.label, 'Marked at ' + fmt(h.t));
+  }
+  $('btnReplay').onclick = saveReplay;
+  $('btnHighlight').onclick = addHighlight;
+  $('replayOn').addEventListener('change', () => { syncEngine(); });
+  $('replayLen').addEventListener('change', () => { if (engine && engine.ringSecs) engine.setRing(+$('replayLen').value); updateUI(); });
+
+
+  // Don't lose a recording by closing the window
+  window.addEventListener('beforeunload', e => {
+    const unsaved = [...document.querySelectorAll('#recs a')].some(a => !a.dataset.saved);
+    if (isRecording() || saving || unsaved) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // On Ubuntu (browser version) the app is served by a small local server that exits once no window checks in
+  if (location.protocol.startsWith('http'))
+    setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 30000);
+
+  // ---------- keyboard shortcuts ----------
+  let lastHotkey = { action: '', at: 0 };
+  function runHotkey(action){
+    const now = Date.now();
+    if (lastHotkey.action === action && now - lastHotkey.at < 500) return;   // same key seen twice (app + system)
+    lastHotkey = { action, at: now };
+    if (action === 'record-toggle') toggleRecording();
+    if (action === 'pause-toggle') togglePause();
+    if (action === 'replay-save') saveReplay();
+    if (action === 'highlight') addHighlight();
+  }
+  window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || !e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') { e.preventDefault(); runHotkey('record-toggle'); }
+    if (k === 'p') { e.preventDefault(); runHotkey('pause-toggle'); }
+    if (k === 's') { e.preventDefault(); runHotkey('replay-save'); }
+    if (k === 'm') { e.preventDefault(); runHotkey('highlight'); }
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('player').hidden) closePlayer();
+    if (e.key === 'Escape' && sel && document.activeElement === document.body) { sel = null; updateSelUI(); }
+  });
+
+  // ---------- library ----------
+  const thumbCache = new Map();   // key -> { img, dur }
+  let thumbQueue = Promise.resolve();
+  let libItems = [];
+  function makeThumb(item){
+    const key = item.name + '|' + item.size + '|' + item.mtime;
+    if (thumbCache.has(key)) return Promise.resolve(thumbCache.get(key));
+    return thumbQueue = thumbQueue.then(() => new Promise(resolve => {
+      const v = document.createElement('video'); v.muted = true; v.preload = 'metadata';
+      let done = false;
+      const finish = r => { if (done) return; done = true; thumbCache.set(key, r); v.removeAttribute('src'); v.load(); resolve(r); };
+      const timer = setTimeout(() => finish({ img: null, dur: null }), 8000);
+      v.onloadedmetadata = () => { const d = isFinite(v.duration) ? v.duration : null; v._dur = d; v.currentTime = d ? Math.min(d * 0.2, 8) : 1; };
+      v.onseeked = () => {
+        try { const c = document.createElement('canvas'); c.width = 384; c.height = 216;
+          const cx = c.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, 384, 216);
+          const k = Math.min(384 / v.videoWidth, 216 / v.videoHeight), dw = v.videoWidth * k, dh = v.videoHeight * k;
+          cx.drawImage(v, (384 - dw) / 2, (216 - dh) / 2, dw, dh);
+          clearTimeout(timer); finish({ img: c.toDataURL('image/jpeg', 0.8), dur: v._dur });
+        } catch(e) { clearTimeout(timer); finish({ img: null, dur: v._dur }); }
+      };
+      v.onerror = () => { clearTimeout(timer); finish({ img: null, dur: null }); };
+      v.src = 'app://adskip/rec/' + encodeURIComponent(item.name);
+    }));
+  }
+
+  async function refreshLibrary(){
+    if (!native) { renderSessionLibrary(); return; }
+    try { libItems = await native.listRecordings(); } catch(e) { libItems = []; }
+    renderLibrary();
+  }
+  function renderLibrary(){
+    const grid = $('libGrid'), q = $('libSearch').value.trim().toLowerCase();
+    const items = libItems.filter(i => !q || i.name.toLowerCase().includes(q));
+    $('libCount').hidden = !libItems.length; $('libCount').textContent = libItems.length;
+    grid.innerHTML = '';
+    if (!libItems.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No recordings yet. They\'ll show up here as soon as you start recording.</div>'; return; }
+    if (!items.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No recordings match your search.</div>'; return; }
+    for (const it of items) {
+      const card = document.createElement('div'); card.className = 'rcard';
+      const th = document.createElement('div'); th.className = 'rthumb'; th.innerHTML = '<span>Loading…</span>';
+      const body = document.createElement('div'); body.className = 'rbody';
+      const nm = document.createElement('div'); nm.className = 'rname'; nm.textContent = it.name;
+      const meta = document.createElement('div'); meta.className = 'rmeta';
+      const when = new Date(it.mtime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      meta.textContent = `${when} · ${fmtBytes(it.size)}`;
+      body.append(nm, meta);
+      const acts = document.createElement('div'); acts.className = 'ractions';
+      const mk = (label, fn, cls = '') => { const b = document.createElement('button'); b.className = 'btn small ghost ' + cls; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
+      if (it.recording) {
+        th.innerHTML = '<span class="live">● RECORDING</span><span>Being written now</span>';
+        mk('Show in folder', () => native.showFile(it.path));
+      } else {
+        th.onclick = () => openPlayer(it);
+        mk('Play', () => openPlayer(it));
+        mk('Rename', () => startRename(it, nm));
+        mk('Folder', () => native.showFile(it.path)).title = 'Show in folder';
+        const del = mk('Delete', async () => {
+          if (!del.dataset.confirm) { del.dataset.confirm = '1'; del.textContent = 'Move to Trash?'; del.classList.add('danger-text'); setTimeout(() => { delete del.dataset.confirm; del.textContent = 'Delete'; del.classList.remove('danger-text'); }, 3500); return; }
+          try { await native.trashRecording(it.path); toast(`Moved "${it.name}" to the Trash.`, 'info'); refreshLibrary(); }
+          catch(e) { toast('Could not delete it: ' + e.message, 'err'); }
+        });
+        makeThumb(it).then(r => {
+          th.innerHTML = r.img ? `<img alt="" src="${r.img}">` : '<span>No preview</span>';
+          th.insertAdjacentHTML('beforeend', '<span class="play"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>');
+          if (r.dur) th.insertAdjacentHTML('beforeend', `<span class="dur">${fmt(r.dur)}</span>`);
+          if (it.highlights && it.highlights.length) th.insertAdjacentHTML('beforeend', `<span class="hlc">★ ${it.highlights.length}</span>`);
+        });
+      }
+      card.append(th, body, acts); grid.append(card);
+    }
+  }
+  function startRename(it, nmEl){
+    const input = document.createElement('input'); input.type = 'text'; input.value = it.name.replace(/\.(mp4|webm)$/i, '');
+    nmEl.innerHTML = ''; nmEl.append(input); input.focus(); input.select();
+    let done = false;
+    const commit = async save => {
+      if (done) return; done = true;
+      if (save && input.value.trim() && input.value.trim() !== it.name.replace(/\.(mp4|webm)$/i, '')) {
+        try { await native.renameRecording(it.path, input.value.trim()); toast('Renamed.', 'ok', [], 2500); }
+        catch(e) { toast('Could not rename it: ' + e.message, 'err'); }
+      }
+      refreshLibrary();
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') commit(true); if (e.key === 'Escape') commit(false); };
+    input.onblur = () => commit(true);
+  }
+  function renderSessionLibrary(){
+    const n = $('recs').children.length;
+    $('libCount').hidden = !n; $('libCount').textContent = n;
+    $('libGrid').innerHTML = n ? '' : '<div class="empty">No recordings in this session yet.</div>';
+    $('libNote').textContent = 'Recordings are saved to your Downloads folder. This list shows the ones made since this page was opened.';
+  }
+  $('libSearch').oninput = renderLibrary;
+
+  function openPlayer(it){
+    $('playerName').textContent = it.name;
+    $('playerVideo').src = 'app://adskip/rec/' + encodeURIComponent(it.name);
+    $('playerShow').hidden = !native; $('playerShow').onclick = () => native.showFile(it.path);
+    const hl = it.highlights || [];
+    $('playerHl').hidden = !hl.length; $('playerHl').innerHTML = '';
+    for (const h of hl) {
+      const c = document.createElement('button'); c.className = 'hl-chip'; c.textContent = `★ ${fmt(h.t)}${h.label ? ' · ' + h.label : ''}`;
+      c.onclick = () => { $('playerVideo').currentTime = Math.max(0, h.t - 2); $('playerVideo').play().catch(() => {}); };
+      $('playerHl').append(c);
+    }
+    $('player').hidden = false;
+    $('playerVideo').play().catch(() => {});
+  }
+  function closePlayer(){ const v = $('playerVideo'); v.pause(); v.removeAttribute('src'); v.load(); $('player').hidden = true; }
+  $('playerClose').onclick = closePlayer;
+  $('player').onclick = e => { if (e.target === $('player')) closePlayer(); };
+
+  // ---------- settings ----------
+  function updateEstimate(){
+    const o = outputSize() || { w: 1920, h: 1080 };
+    const bps = bitrateFor(o.w, o.h) + 128000;
+    $('sizeEstimate').textContent = `About ${fmtBytes(bps / 8 * 3600)} per hour of video${video.videoWidth ? ` at ${o.w} × ${o.h}` : ' at 1080p'}.`;
+    $('chipFormat').textContent = $('fmt').value.toUpperCase();
+    $('chipQuality').textContent = `${fps()} fps · ${$('quality').selectedOptions[0].textContent.split(' ')[0]}`;
+  }
+  const SETTINGS = ['fmt', 'fps', 'quality', 'maxSize', 'stopAfter', 'stopStill', 'hidePreview', 'auto', 'thr', 'resume', 'replayOn', 'replayLen'];
+  for (const id of SETTINGS) {
+    const el = $(id), saved = store.get('set.' + id, null);
+    if (saved !== null) { if (el.type === 'checkbox') el.checked = saved; else if ([...(el.options || [])].length ? [...el.options].some(o => o.value === saved && !o.disabled) : true) el.value = saved; }
+    el.addEventListener('change', () => {
+      store.set('set.' + id, el.type === 'checkbox' ? el.checked : el.value);
+      if (id === 'fps') { setTickRate(); if (stream) stream.getVideoTracks()[0].applyConstraints({ frameRate: fps() }).catch(() => {}); }
+      updateSelUI(); updateUI();
+      if (['fmt', 'fps', 'quality', 'maxSize'].includes(id)) syncEngine();   // restarts Instant Replay with the new settings
+    });
+  }
+  // older versions stored these under different keys
+  if (store.get('thr', null) !== null && store.get('set.thr', null) === null) $('thr').value = store.get('thr');
+  if (store.get('fmt', null) && store.get('set.fmt', null) === null) $('fmt').value = store.get('fmt');
+  $('thr').oninput = () => { $('thrVal').textContent = threshold().toFixed(2); renderMarkers(); updateUI(); };
+  $('resume').oninput = () => { $('resumeVal').textContent = $('resume').value; };
+  $('thrVal').textContent = threshold().toFixed(2); $('resumeVal').textContent = $('resume').value;
+  $('auto').addEventListener('change', () => { applyPauseState(); updateUI(); });
+  $('btnMark').onclick = addMarker;
+  $('btnCrop').onclick = () => { setCropFromSel(); syncEngine(); };
+  $('btnClearSel').onclick = () => { sel = null; updateSelUI(); };
+  $('btnFull').onclick = () => { crop = null; store.set('crop', null); updateSelUI(); syncEngine(); toast('The whole screen will be recorded.', 'info', [], 3000); };
+  $('btnShowGuide').onclick = () => { $('guide').open = true; showTab('record'); };
+  setTickRate();
+
+  if (!mrCanMp4() && !WCRecorder.available()) {
+    $('fmt').value = 'webm'; $('fmt').options[0].disabled = true;
+    $('fmt').options[0].textContent = 'MP4 (needs a newer browser)';
+  }
+  // Sound: Firefox and the Linux desktop app can't take sound from the shared screen
+  if (isFirefox) $('audioSrc').options[0].textContent = 'From the shared screen (not available in Firefox)';
+  if (nativeLinux) $('audioSrc').options[0].textContent = 'From the shared screen (not available on Linux)';
+  $('audioSrc').value = (isFirefox || nativeLinux) ? 'device' : 'screen';
+  $('audioSrc').onchange = () => { store.set('audio', $('audioSrc').value); updateAudioHint(); syncEngine(); };
+  $('micSrc').onchange = () => { store.set('mic', $('micSrc').value); syncEngine(); };
+  refreshAudioDevices().then(devs => {
+    const a = store.get('audio', null), mc = store.get('mic', null);
+    if (a && [...$('audioSrc').options].some(o => o.value === a)) $('audioSrc').value = a;
+    if (mc && [...$('micSrc').options].some(o => o.value === mc)) $('micSrc').value = mc;
+    else if (nativeLinux || isFirefox) {
+      // pick the computer's own sound ("Monitor of …") when it's listed
+      const mon = devs.find(d => /^monitor of/i.test(d.label)) || devs.find(d => /monitor/i.test(d.label));
+      if (mon) $('audioSrc').value = 'dev:' + mon.deviceId;
+    }
+    updateAudioHint();
+  });
+
+  // ---------- Gameplay / Videos mode ----------
+  function setMode(m, byUser){
+    if (isRecording() || saving) return;
+    mode = m === 'gameplay' ? 'gameplay' : 'videos'; store.set('mode', mode);
+    document.body.classList.toggle('mode-gameplay', mode === 'gameplay');
+    document.querySelectorAll('.mode').forEach(b => { b.classList.toggle('active', b.dataset.mode === mode); b.setAttribute('aria-checked', b.dataset.mode === mode); });
+    if (mode === 'gameplay') {
+      adActive = false; hitStreak = 0;
+      if (byUser && !store.get('gameDefaults', false)) {      // first time: settings that suit games
+        store.set('gameDefaults', true);
+        $('fps').value = '60'; store.set('set.fps', '60'); setTickRate();
+        if (stream) stream.getVideoTracks()[0].applyConstraints({ frameRate: 60 }).catch(() => {});
+        $('stopStill').value = '0'; store.set('set.stopStill', '0');
+        $('hidePreview').checked = true; store.set('set.hidePreview', true);
+        toast('Gameplay mode: 60 fps, Instant Replay, microphone and highlights. Ad detection is off.', 'ok', [], 7000);
+      }
+    }
+    applyPauseState(); updateSelUI(); updateUI(); syncEngine();
+  }
+  document.querySelectorAll('.mode').forEach(b => b.onclick = () => setMode(b.dataset.mode, true));
+  setMode(store.get('mode', null) || (markers.length ? 'videos' : 'gameplay'), false);
+
+  // ---------- desktop app (Electron) extras ----------
+  async function updateDisk(){
+    if (!native) return;
+    const free = await native.diskFree().catch(() => null);
+    if (free == null) return;
+    const o = outputSize() || { w: 1920, h: 1080 };
+    const hours = free / ((bitrateFor(o.w, o.h) + 128000) / 8 * 3600);
+    $('stDisk').textContent = fmtBytes(free) + ' free';
+    $('stDiskLabel').textContent = hours >= 1 ? `room for about ${Math.floor(hours)} h` : `room for about ${Math.max(0, Math.floor(hours * 60))} min`;
+    $('stDiskBox').classList.toggle('warn', hours < 1);
+  }
+  function setupNative(){
+    $('tipWindow').hidden = true;
+    $('btnFolder').hidden = false; $('btnFolder').onclick = () => native.openFolder();
+    $('btnFolder2').onclick = () => native.openFolder();
+    $('cardFolder').hidden = false;
+    $('steps').firstElementChild.innerHTML = '<b>Choose screen</b> and pick the window that\'s playing the video.';
+    native.info().then(info => {
+      $('ver').textContent = 'v' + info.version; $('verAbout').textContent = info.version;
+      $('saveDir').textContent = info.saveDir;
+    }).catch(() => {});
+    native.onHotkey(runHotkey);
+    native.onLibraryChanged(() => refreshLibrary());
+    $('hotkeyWrap').hidden = false;
+    $('hotkeys').checked = store.get('set.hotkeys', true);
+    const applyHotkeys = async () => {
+      const r = await native.setHotkeys($('hotkeys').checked).catch(() => ({}));
+      const ok = Object.values(r).filter(Boolean).length;
+      $('hotkeyNote').textContent = !$('hotkeys').checked ? 'These work while this window is in front.'
+        : ok >= 4 ? 'They work from any app, including games.' : 'Your desktop didn\'t allow shortcuts in other apps (common on Wayland), so they work while this window is in front.';
+    };
+    $('hotkeys').onchange = () => { store.set('set.hotkeys', $('hotkeys').checked); applyHotkeys(); };
+    applyHotkeys();
+    updateDisk(); setInterval(updateDisk, 15000);
+    refreshLibrary();
+  }
+  if (native) setupNative();
+  else { $('stDiskBox').hidden = true; renderSessionLibrary(); }
+
+  if (markers.length) $('guide').open = false;
+  renderMarkers(); updateSelUI(); updateUI();
+})();
+</script>
+</body>
+</html>

@@ -47,6 +47,8 @@ Links with a version number in the file name stop working when the next version 
 
 Files are fetched from the same folder as `latest.json` (or set `"url"` for a full link). A computer gets its own native build when there is one, otherwise the `web` build. A higher `build` (or `version`) shows **Update** in the launcher, and games update on their own when auto-update is on.
 
+ClipSkip (a program, on the Programs shelf) publishes its builds in `games/clipskip/`: the Ubuntu `.deb` (installed system-wide, like Slinger's), the Windows zip and the browser version. The launcher installs the desktop build and only uses the browser one when there's no desktop build for the computer or the player picks it in Options. ClipSkip's Windows installer for people without the launcher: https://github.com/zacadieux/Game-Launcher/raw/main/games/clipskip/ClipSkip-Setup-latest.exe
+
 Games with their own repo publish there: Heavy Diggin' from `zacadieux/Heavy-Diggin/update/`, Sea Seeker from `zacadieux/sea-seeker/update/`, The Collapse from `zacadieux/the-collapse/update/`, Underkarst from `zacadieux/Underkarst/update/` (run the repo's `publish-update.sh`). The browser games without a repo of their own (Slinger, Abyssal Salvage) live in `games/` here.
 
 ## Publish a browser game
@@ -66,7 +68,7 @@ A game can also set `"cover"` to an https link to a picture (for example a `cove
 
 For a program that installs and updates itself (like CADieux), use `"kind": "app"` with `"detect"` (where it's installed, per platform: `{"linux": ["/opt/cadieux/cadieux"], "windows": ["%LOCALAPPDATA%\\Programs\\CADieux\\CADieux.exe"]}`) and an optional `"url"` for its online version. The launcher opens the installed copy when it finds one, otherwise the online version, and never downloads or uninstalls it.
 
-Entries go on the **Games** shelf unless they set `"type": "program"`, which puts them on **Programs** (CADieux, VidUp, LANShare and ClipSkip do). ClipSkip's cover is `games/clipskip/cover.png`. Players can also move anything between the two from its Options tab.
+Entries go on the **Games** shelf unless they set `"type": "program"`, which puts them on **Programs** (CADieux, VidUp, LANShare and ClipSkip do). Players can also move anything between the two from its Options tab.
 
 ## Build the launcher
 

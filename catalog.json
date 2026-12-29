@@ -171,14 +171,8 @@
       "genre": "Video",
       "accent": "#8b5cf6",
       "cover": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/clipskip/cover.png",
-      "kind": "app",
-      "type": "program",
-      "detect": {
-        "linux": [
-          "/opt/clipskip/clipskip",
-          "/usr/bin/clipskip"
-        ]
-      }
+      "feed": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/clipskip/latest.json",
+      "type": "program"
     }
   ]
 }
