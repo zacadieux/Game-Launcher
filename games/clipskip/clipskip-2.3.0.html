@@ -198,13 +198,36 @@
   .modal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
   .modal-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .modal video{display:block;width:100%;max-height:75vh;background:#000}
+  /* Export (compression) dialog */
+  #exportBox{width:min(520px,100%)}
+  .ex-body{padding:4px 18px 18px}
+  .ex-src{color:var(--muted);font-size:12.5px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:3px;gap:3px;margin-top:12px}
+  .seg button{flex:1;border:0;background:none;color:var(--muted);padding:7px 10px;border-radius:7px;cursor:pointer;font-weight:600;font-size:13px}
+  .seg button.on{background:var(--panel2);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+  .seg button:disabled{opacity:.5;cursor:default}
+  .ex-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .ex-custom{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .ex-custom input{width:110px}
+  input[type=number]{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;outline:none;color:var(--text)}
+  .ex-est{margin-top:16px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .ex-est b{font-size:22px;font-variant-numeric:tabular-nums}
+  .ex-est .save{color:var(--ok);font-weight:700}
+  .ex-est .note{flex-basis:100%;color:var(--muted);font-size:12.5px}
+  .ex-est .note.warn{color:var(--ad)}
+  .ex-prog{margin-top:14px}
+  .ex-prog .bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+  .ex-prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .2s}
+  .ex-prog .txt{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+  .ex-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .rcard.exporting{outline:1px solid var(--accent)}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1b2029"/><rect x="40" y="64" width="176" height="112" rx="14" fill="none" stroke="#60a5fa" stroke-width="12"/><circle cx="128" cy="120" r="30" fill="#ef4444"/><rect x="150" y="164" width="70" height="40" rx="10" fill="#f59e0b"/></svg>
-    ClipSkip <span id="ver">v2.2.1</span>
+    ClipSkip <span id="ver">v2.3.0</span>
   </div>
   <div class="modes" role="radiogroup" aria-label="What are you recording?">
     <button class="mode" data-mode="gameplay" role="radio" title="Gameplay: 60 fps, Instant Replay, microphone, highlights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.95 3.4l-1 6.3A2.5 2.5 0 0 0 4.2 17.6c.8 0 1.5-.4 2-1L8 14.5h8l1.8 2.1c.5.6 1.2 1 2 1a2.5 2.5 0 0 0 2.45-2.9l-1-6.3A4 4 0 0 0 17.3 5Z"/></svg>Gameplay</button>
@@ -414,7 +437,7 @@
 
     <div class="card">
       <h2>About</h2>
-      <p style="margin:0">ClipSkip <span id="verAbout">2.2.1</span></p>
+      <p style="margin:0">ClipSkip <span id="verAbout">2.3.0</span></p>
       <p class="hint">Ad markers and settings are saved on this computer.</p>
       <div class="row" style="margin-top:10px"><button class="btn small" id="btnShowGuide">Show the getting-started guide</button></div>
     </div>
@@ -424,9 +447,72 @@
 
 <div id="toasts" aria-live="polite"></div>
 
+<div class="modal" id="exportDlg" hidden>
+  <div class="modal-box" id="exportBox" role="dialog" aria-labelledby="exTitle">
+    <div class="modal-head"><b id="exTitle">Export a smaller copy</b><button class="icon-btn" id="exClose" title="Close (Esc)">✕</button></div>
+    <div class="ex-body">
+      <div class="ex-src" id="exSrc">Reading the recording…</div>
+      <div class="seg" id="exMode" role="radiogroup">
+        <button data-v="quality" class="on" role="radio">By quality</button>
+        <button data-v="size" role="radio">Fit a file size</button>
+      </div>
+      <div id="exQualityRow">
+        <label class="field" for="exQuality">Compression</label>
+        <select id="exQuality">
+          <option value="light">Light: looks almost the same as the original</option>
+          <option value="balanced" selected>Balanced: much smaller, still sharp</option>
+          <option value="strong">Strong: smallest, softer picture</option>
+        </select>
+      </div>
+      <div id="exSizeRow" hidden>
+        <label class="field" for="exTarget">Make the file no bigger than</label>
+        <select id="exTarget">
+          <option value="8">8 MB: Discord (free)</option>
+          <option value="10">10 MB: email, Discord</option>
+          <option value="25" selected>25 MB: Gmail attachment</option>
+          <option value="50">50 MB: Discord Nitro Basic</option>
+          <option value="100">100 MB</option>
+          <option value="custom">Custom…</option>
+        </select>
+        <div class="ex-custom" id="exCustomRow" hidden><input type="number" id="exCustom" min="1" max="100000" step="1" value="200"> <span class="hint" style="margin:0">MB</span></div>
+      </div>
+      <div class="ex-grid">
+        <div>
+          <label class="field" for="exRes">Resolution</label>
+          <select id="exRes">
+            <option value="0">Keep original</option>
+            <option value="1440">1440p</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+          </select>
+        </div>
+        <div>
+          <label class="field" for="exFps">Frame rate</label>
+          <select id="exFps">
+            <option value="0">Keep original</option>
+            <option value="60">60 fps</option>
+            <option value="30">30 fps</option>
+          </select>
+        </div>
+      </div>
+      <label class="switch" id="exReplaceRow"><input type="checkbox" id="exReplace"> Move the original to the Trash when done</label>
+      <div class="ex-est" id="exEst"><b id="exEstSize">…</b><span class="save" id="exEstSave"></span><span class="note" id="exEstNote"></span></div>
+      <div class="ex-prog" id="exProg" hidden>
+        <div class="bar"><i id="exBar"></i></div>
+        <div class="txt"><span id="exPct">Starting…</span><span id="exEta"></span></div>
+      </div>
+      <div class="ex-foot">
+        <button class="btn" id="exCancel">Cancel</button>
+        <button class="btn primary" id="exGo">Export</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="player" hidden>
   <div class="modal-box">
-    <div class="modal-head"><b id="playerName"></b><button class="btn small" id="playerShow" hidden>Show in folder</button><button class="icon-btn" id="playerClose" title="Close (Esc)">✕</button></div>
+    <div class="modal-head"><b id="playerName"></b><button class="btn small" id="playerExport" title="Export a smaller copy">Export…</button><button class="btn small" id="playerShow" hidden>Show in folder</button><button class="icon-btn" id="playerClose" title="Close (Esc)">✕</button></div>
     <video id="playerVideo" controls></video>
     <div class="hl-list" id="playerHl" hidden></div>
   </div>
@@ -521,7 +607,7 @@ window.WCRecorder = (() => {
       if (s.pts < minPts) s.pts = minPts;                     // keep time moving forward
       list.push(s);
       // start a new fragment at each keyframe once the current one is ~1 s or longer
-      if (track === this.video && s.key && this.v.length > 1 && s.pts - this.v[0].pts >= 81000) this.flush(false);
+      if (track === this.video && s.key && this.v.length > 1 && s.pts - this.v[0].pts >= this.video.timescale * 0.9) this.flush(false);
     }
     writeHeader(){
       const tracks = [this.video, this.audio].filter(Boolean);
@@ -536,7 +622,7 @@ window.WCRecorder = (() => {
       const nextV = this.v.length ? this.v[0].pts : null;
       if (final || nextV === null) { as = this.a; this.a = []; }
       else {
-        const cutA = nextV / 90000 * 48000, i = this.a.findIndex(x => x.pts >= cutA);
+        const cutA = nextV / this.video.timescale * this.audio.timescale, i = this.a.findIndex(x => x.pts >= cutA);
         as = i < 0 ? this.a : this.a.slice(0, i); this.a = i < 0 ? [] : this.a.slice(i);
       }
       const setDur = (list, nextPts) => list.forEach((x, i) => {
@@ -554,7 +640,7 @@ window.WCRecorder = (() => {
       this.sink.write(f.moof); this.sink.write(f.mdatHead); for (const d of f.datas) this.sink.write(d);
       this.pos += f.size; this.fragEnds.push(this.pos);
       for (const p of parts) { const l = p.samples[p.samples.length - 1]; this.endTs[p.track.id] = l.pts + l.dur; }
-      this.durMs = Math.max(this.endTs[1] / 90, this.audio ? this.endTs[2] / 48 : 0);
+      this.durMs = Math.max(this.endTs[this.video.id] / this.video.timescale * 1000, this.audio ? this.endTs[this.audio.id] / this.audio.timescale * 1000 : 0);
     }
     async finish(){
       this.flush(true);
@@ -1016,7 +1102,313 @@ window.WCRecorder = (() => {
       return result;
     }
   }
+
+  /* ===================== Compression: a smaller copy of an MP4 =====================
+     Reads an MP4 (ClipSkip's fragmented files or ordinary ones) a piece at a time, decodes the
+     video, resizes it if asked, re-encodes it at a lower bitrate and writes a new MP4. The sound is
+     copied as it is, so it loses nothing. Runs as fast as the computer allows, usually faster
+     than real time. */
+
+  // ---- reading bytes: a desktop recording (by byte ranges) or a Blob (browser)
+  async function openReader(src){
+    if (src instanceof Blob) return { size: src.size, read: async (o, n) => new Uint8Array(await src.slice(o, o + n).arrayBuffer()) };
+    const head = await fetch(src, { headers: { Range: 'bytes=0-0' } });
+    const cr = head.headers.get('content-range');
+    const size = cr ? +cr.split('/')[1] : +head.headers.get('content-length');
+    await head.arrayBuffer();
+    if (!size) throw new Error('the recording could not be read');
+    return { size, read: async (o, n) => {
+      n = Math.min(n, size - o); if (n <= 0) return new Uint8Array(0);
+      const r = await fetch(src, { headers: { Range: `bytes=${o}-${o + n - 1}` } });
+      return new Uint8Array(await r.arrayBuffer());
+    } };
+  }
+
+  const dvOf = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const cc4 = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  function* kids(b, start, end){
+    const d = dvOf(b); let o = start;
+    while (o + 8 <= end) {
+      let size = d.getUint32(o), hdr = 8; const type = cc4(b, o + 4);
+      if (size === 1) { size = Number(d.getBigUint64(o + 8)); hdr = 16; } else if (size === 0) size = end - o;
+      if (size < hdr || o + size > end) return;
+      yield { type, start: o, body: o + hdr, end: o + size };
+      o += size;
+    }
+  }
+  const kid = (b, box, type) => { for (const c of kids(b, box.body, box.end)) if (c.type === type) return c; return null; };
+  const dig = (b, box, ...types) => { let c = box; for (const t of types) { c = c && kid(b, c, t); } return c; };
+
+  // ---- the track list (moov), plus sample tables for ordinary MP4s
+  function readMoov(b){
+    const root = { body: 0, end: b.length }, d = dvOf(b), tracks = {}, trex = {};
+    const mvex = dig(b, root, 'mvex');
+    if (mvex) for (const t of kids(b, mvex.body, mvex.end)) if (t.type === 'trex') {
+      const o = t.body + 4;
+      trex[d.getUint32(o)] = { dur: d.getUint32(o + 8), size: d.getUint32(o + 12), flags: d.getUint32(o + 16) };
+    }
+    for (const trak of kids(b, 0, b.length)) {
+      if (trak.type !== 'trak') continue;
+      const tkhd = kid(b, trak, 'tkhd'), mdhd = dig(b, trak, 'mdia', 'mdhd'), hdlr = dig(b, trak, 'mdia', 'hdlr');
+      const stbl = dig(b, trak, 'mdia', 'minf', 'stbl'); if (!tkhd || !mdhd || !hdlr || !stbl) continue;
+      const id = d.getUint32(tkhd.body + (b[tkhd.body] === 1 ? 20 : 12));
+      const timescale = d.getUint32(mdhd.body + (b[mdhd.body] === 1 ? 20 : 12));
+      const handler = cc4(b, hdlr.body + 8);
+      if (handler !== 'vide' && handler !== 'soun') continue;
+      const stsd = kid(b, stbl, 'stsd');
+      const entry = [...kids(b, stsd.body + 8, stsd.end)][0]; if (!entry) continue;
+      const t = { id, timescale, kind: handler, type: entry.type, entryBytes: b.slice(entry.start, entry.end), samples: [], trex: trex[id], shift: 0 };
+      // edit list: files with B-frames start the picture a few frames in (media_time); honour it for video
+      const elst = dig(b, trak, 'edts', 'elst');
+      if (elst && handler === 'vide') {
+        const v1 = b[elst.body] === 1, n = d.getUint32(elst.body + 4);
+        for (let i = 0, o = elst.body + 8; i < n; i++, o += v1 ? 20 : 12) {
+          const mt = v1 ? Number(d.getBigInt64(o + 8)) : d.getInt32(o + 4);
+          if (mt >= 0) { t.shift = mt; break; }
+        }
+      }
+      if (handler === 'vide') {
+        t.width = d.getUint16(entry.body + 24); t.height = d.getUint16(entry.body + 26);
+        for (const c of kids(b, entry.body + 78, entry.end)) if (c.type === 'avcC' || c.type === 'vpcC' || c.type === 'hvcC' || c.type === 'av1C') t.config = { type: c.type, bytes: b.slice(c.body, c.end) };
+      } else {
+        t.channels = d.getUint16(entry.body + 16); t.sampleRate = d.getUint32(entry.body + 24) >>> 16;
+      }
+      readStbl(b, stbl, t);
+      tracks[id] = t;
+    }
+    return tracks;
+  }
+  function readStbl(b, stbl, t){
+    const d = dvOf(b), get = n => kid(b, stbl, n);
+    const stsz = get('stsz'), stco = get('stco') || get('co64'), stts = get('stts');
+    if (!stsz || !stco || !stts) return;
+    const n = d.getUint32(stsz.body + 8); if (!n) return;               // fragmented file: samples live in the fragments
+    const fixed = d.getUint32(stsz.body + 4);
+    const sizes = []; for (let i = 0; i < n; i++) sizes.push(fixed || d.getUint32(stsz.body + 12 + i * 4));
+    const big = stco.type === 'co64', nChunks = d.getUint32(stco.body + 4), chunkOff = [];
+    for (let i = 0; i < nChunks; i++) chunkOff.push(big ? Number(d.getBigUint64(stco.body + 8 + i * 8)) : d.getUint32(stco.body + 8 + i * 4));
+    const stsc = get('stsc'), runs = [];
+    for (let i = 0, m = d.getUint32(stsc.body + 4); i < m; i++) runs.push([d.getUint32(stsc.body + 8 + i * 12), d.getUint32(stsc.body + 12 + i * 12)]);
+    const durs = []; for (let i = 0, m = d.getUint32(stts.body + 4); i < m; i++) { const c = d.getUint32(stts.body + 8 + i * 8), v = d.getUint32(stts.body + 12 + i * 8); for (let k = 0; k < c; k++) durs.push(v); }
+    const ctts = get('ctts'), cto = [];
+    if (ctts) { const v1 = b[ctts.body] === 1; for (let i = 0, m = d.getUint32(ctts.body + 4); i < m; i++) { const c = d.getUint32(ctts.body + 8 + i * 8), v = v1 ? d.getInt32(ctts.body + 12 + i * 8) : d.getUint32(ctts.body + 12 + i * 8); for (let k = 0; k < c; k++) cto.push(v); } }
+    const stss = get('stss'), keys = stss ? new Set() : null;
+    if (stss) for (let i = 0, m = d.getUint32(stss.body + 4); i < m; i++) keys.add(d.getUint32(stss.body + 8 + i * 4));
+    let s = 0, dts = 0;
+    for (let c = 0; c < nChunks && s < n; c++) {
+      let per = runs[0][1]; for (const [first, cnt] of runs) if (c + 1 >= first) per = cnt;
+      let off = chunkOff[c];
+      for (let k = 0; k < per && s < n; k++, s++) {
+        const dur = durs[s] || durs[durs.length - 1] || 0;
+        t.samples.push({ offset: off, size: sizes[s], dts, pts: dts + (cto[s] || 0), dur, key: keys ? keys.has(s + 1) : true });
+        off += sizes[s]; dts += dur;
+      }
+    }
+  }
+  // ---- one fragment (moof) of a fragmented MP4
+  function readMoof(b, moofAt, tracks){
+    const d = dvOf(b);
+    for (const traf of kids(b, 0, b.length)) {
+      if (traf.type !== 'traf') continue;
+      const tfhd = kid(b, traf, 'tfhd'); if (!tfhd) continue;
+      const fl = (b[tfhd.body + 1] << 16) | (b[tfhd.body + 2] << 8) | b[tfhd.body + 3];
+      const t = tracks[d.getUint32(tfhd.body + 4)]; if (!t) continue;
+      let o = tfhd.body + 8, base = moofAt;
+      if (fl & 0x01) { base = Number(d.getBigUint64(o)); o += 8; }
+      if (fl & 0x02) o += 4;
+      const defDur = fl & 0x08 ? d.getUint32((o += 4) - 4) : (t.trex ? t.trex.dur : 0);
+      const defSize = fl & 0x10 ? d.getUint32((o += 4) - 4) : (t.trex ? t.trex.size : 0);
+      const defFlags = fl & 0x20 ? d.getUint32((o += 4) - 4) : (t.trex ? t.trex.flags : 0);
+      const tfdt = kid(b, traf, 'tfdt');
+      let dts = tfdt ? (b[tfdt.body] === 1 ? Number(d.getBigUint64(tfdt.body + 4)) : d.getUint32(tfdt.body + 4)) : (t.nextDts || 0);
+      for (const trun of kids(b, traf.body, traf.end)) {
+        if (trun.type !== 'trun') continue;
+        const v1 = b[trun.body] === 1, tf = (b[trun.body + 1] << 16) | (b[trun.body + 2] << 8) | b[trun.body + 3];
+        const n = d.getUint32(trun.body + 4); let p = trun.body + 8, off = base;
+        if (tf & 0x001) { off = base + d.getInt32(p); p += 4; }
+        let first = null; if (tf & 0x004) { first = d.getUint32(p); p += 4; }
+        for (let i = 0; i < n; i++) {
+          const dur = tf & 0x100 ? d.getUint32((p += 4) - 4) : defDur;
+          const size = tf & 0x200 ? d.getUint32((p += 4) - 4) : defSize;
+          let flags = tf & 0x400 ? d.getUint32((p += 4) - 4) : defFlags;
+          if (i === 0 && first !== null) flags = first;
+          const cto = tf & 0x800 ? (v1 ? d.getInt32((p += 4) - 4) : d.getUint32((p += 4) - 4)) : 0;
+          t.samples.push({ offset: off, size, dts, pts: dts + cto, dur, key: t.kind === 'soun' || !((flags >> 16) & 1) });
+          off += size; dts += dur;
+        }
+      }
+      t.nextDts = dts;
+    }
+  }
+  // ---- whole file: top-level boxes, read with small range requests
+  async function demux(rd){
+    let o = 0, tracks = null; const moofs = [];
+    while (o + 8 <= rd.size) {
+      const h = await rd.read(o, 16), d = dvOf(h);
+      let size = d.getUint32(0), hdr = 8; const type = cc4(h, 4);
+      if (size === 1) { size = Number(d.getBigUint64(8)); hdr = 16; } else if (size === 0) size = rd.size - o;
+      if (size < hdr) break;
+      if (type === 'moov') tracks = readMoov(await rd.read(o + hdr, size - hdr));
+      else if (type === 'moof') moofs.push([o, await rd.read(o + hdr, size - hdr), hdr]);
+      o += size;
+    }
+    if (!tracks) throw new Error('this file has no track list, so it isn\'t a complete MP4');
+    for (const [at, body] of moofs) readMoof(body, at, tracks);
+    const list = Object.values(tracks);
+    for (const t of list) if (t.shift) for (const x of t.samples) x.pts -= t.shift;
+    const video = list.find(t => t.kind === 'vide' && t.samples.length), audio = list.find(t => t.kind === 'soun' && t.samples.length);
+    if (!video) throw new Error('this file has no video');
+    return { video, audio };
+  }
+
+  // Codec name for the decoder, from the track's description
+  function decoderConfig(v){
+    const c = v.config; if (!c) return null;
+    const hex = n => n.toString(16).padStart(2, '0');
+    if (c.type === 'avcC') return { codec: 'avc1.' + hex(c.bytes[1]) + hex(c.bytes[2]) + hex(c.bytes[3]), description: c.bytes, codedWidth: v.width, codedHeight: v.height };
+    if (c.type === 'vpcC') { const b = c.bytes; return { codec: `vp09.${String(b[4]).padStart(2, '0')}.${String(b[5]).padStart(2, '0')}.${String(b[6] >> 4).padStart(2, '0')}`, codedWidth: v.width, codedHeight: v.height }; }
+    return null;
+  }
+
+  // What's in a recording (for the Export dialog)
+  async function probe(src){
+    const rd = await openReader(src), m = await demux(rd), v = m.video, a = m.audio;
+    const vs = v.samples, first = Math.min(...vs.slice(0, 64).map(s => s.pts)), last = vs.reduce((x, s) => Math.max(x, s.pts + s.dur), 0);
+    const duration = (last - first) / v.timescale;
+    const vBytes = vs.reduce((x, s) => x + s.size, 0), aBytes = a ? a.samples.reduce((x, s) => x + s.size, 0) : 0;
+    const cfg = decoderConfig(v);
+    let supported = false;
+    try { supported = !!cfg && (await VideoDecoder.isConfigSupported(cfg)).supported; } catch(e) {}
+    return { size: rd.size, duration, width: v.width, height: v.height, fps: duration ? vs.length / duration : 30,
+             videoBps: duration ? vBytes * 8 / duration : 0, audioBps: duration ? aBytes * 8 / duration : 0, audioBytes: aBytes,
+             codec: cfg ? cfg.codec : v.type, supported, hasAudio: !!a };
+  }
+
+  const EXPORT_BPP = { light: 0.075, balanced: 0.045, strong: 0.026 };   // bits per pixel per frame
+  // The video bitrate an export will use (also shown in the dialog before starting)
+  function plan(info, opts){
+    let w = info.width, h = info.height;
+    if (opts.maxHeight && h > opts.maxHeight) { const k = opts.maxHeight / h; w *= k; h *= k; }
+    w = Math.max(2, Math.round(w / 2) * 2); h = Math.max(2, Math.round(h / 2) * 2);
+    const fps = Math.max(1, Math.round(opts.fps ? Math.min(opts.fps, info.fps) : info.fps));
+    let bitrate;
+    if (opts.mode === 'size') bitrate = (opts.targetBytes * 8 * 0.96 - info.audioBytes * 8 - 20000) / Math.max(0.5, info.duration);
+    else bitrate = w * h * fps * (EXPORT_BPP[opts.quality] || EXPORT_BPP.balanced);
+    // never more than the original spends on video, or the copy could end up bigger
+    bitrate = Math.max(bitrate, 80000);
+    bitrate = Math.round(Math.min(bitrate, info.videoBps * (opts.mode === 'size' ? 0.97 : 0.8), 40e6));
+    bitrate = Math.max(bitrate, 20000);
+    const bytes = (bitrate * info.duration + info.audioBytes * 8) / 8 + 20000;
+    return { width: w, height: h, fps, bitrate, bytes, tooSmall: bitrate < w * h * fps * 0.012 && bitrate < info.videoBps * 0.5,
+             noGain: bytes > info.size * 0.9 };
+  }
+
+  // Make the compressed copy. opts: {mode:'quality'|'size', quality, targetBytes, maxHeight, fps}
+  async function compress({ src, sink, opts, onProgress, signal }){
+    const rd = await openReader(src), m = await demux(rd), v = m.video, a = m.audio;
+    const info = await probe(src), p = plan(info, opts);
+    const dcfg = decoderConfig(v);
+    if (!dcfg || !(await VideoDecoder.isConfigSupported(dcfg)).supported) throw new Error(`this recording's video (${info.codec}) can't be decoded here`);
+    const pick = await pickVideoCodec(p.width, p.height, p.bitrate, p.fps);
+    if (!pick) throw new Error('no video encoder is available');
+    const ecfg = { ...pick.cfg, latencyMode: 'quality', bitrateMode: opts.mode === 'size' ? 'constant' : 'variable' };
+    try { if (!(await VideoEncoder.isConfigSupported(ecfg)).supported) Object.assign(ecfg, { latencyMode: pick.cfg.latencyMode, bitrateMode: 'variable' }); } catch(e) {}
+
+    const vOut = { id: 1, kind: 'vide', timescale: 90000, width: p.width, height: p.height };
+    const aOut = a ? { id: 2, kind: 'soun', timescale: a.timescale, entry: a.entryBytes } : null;
+    let desc = null;
+    const writer = new FragWriter(sink, vOut, aOut, () => {
+      vOut.entry = pick.kind === 'avc' ? visualEntry('avc1', p.width, p.height, box('avcC', desc || []))
+                                       : visualEntry('vp09', p.width, p.height, full('vpcC', 1, 0, [0, 41, (8<<4) | (1<<1), 1, 1, 1], u16(0)));
+    });
+    const vs = v.samples, as = a ? a.samples : [];
+    const t0 = Math.min(vs.length ? Math.min(...vs.slice(0, 64).map(s => s.pts)) / v.timescale : 0, as.length ? as[0].pts / a.timescale : Infinity);
+    let err = null, encoded = 0, lastOut = -Infinity, lastKey = -Infinity, decodedCount = 0;
+
+    // read samples in runs of neighbouring bytes, a few MB at a time
+    function loader(samples){
+      const cache = new Map();
+      return async i => {
+        if (!cache.has(i)) {
+          let j = i, bytes = samples[i].size;
+          while (j + 1 < samples.length && samples[j + 1].offset === samples[j].offset + samples[j].size && bytes + samples[j + 1].size <= 8 << 20) { j++; bytes += samples[j].size; }
+          const buf = await rd.read(samples[i].offset, bytes);
+          for (let k = i, o = 0; k <= j; o += samples[k].size, k++) cache.set(k, buf.subarray(o, o + samples[k].size));
+        }
+        const data = cache.get(i); cache.delete(i); return data;
+      };
+    }
+    const vLoad = loader(vs), aLoad = a ? loader(as) : null;
+
+    const canvas = (p.width !== v.width || p.height !== v.height) ? new OffscreenCanvas(p.width, p.height) : null;
+    const cx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
+    const encoder = new VideoEncoder({
+      output: (chunk, meta) => {
+        if (meta && meta.decoderConfig && meta.decoderConfig.description && !desc)
+          desc = new Uint8Array(meta.decoderConfig.description.buffer || meta.decoderConfig.description).slice();
+        const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+        writer.add(vOut, { data, pts: Math.max(0, Math.round(chunk.timestamp * 0.09)), dur: Math.round((chunk.duration || 1e6 / p.fps) * 0.09), key: chunk.type === 'key' });
+        encoded++;
+      },
+      error: e => { err = err || e; }
+    });
+    encoder.configure(ecfg);
+    const decoder = new VideoDecoder({
+      output: frame => {
+        decodedCount++;
+        const ts = frame.timestamp;
+        if (ts - lastOut < 1e6 / p.fps * 0.85 || err) { frame.close(); return; }    // fewer frames per second, if asked
+        lastOut = ts;
+        let f = frame;
+        if (canvas) { cx.drawImage(frame, 0, 0, p.width, p.height); f = new VideoFrame(canvas, { timestamp: ts, duration: frame.duration || undefined }); frame.close(); }
+        const key = ts - lastKey >= 2e6; if (key) lastKey = ts;
+        try { encoder.encode(f, { keyFrame: key }); } catch(e) { err = err || e; }
+        f.close();
+      },
+      error: e => { err = err || e; }
+    });
+    decoder.configure(dcfg);
+
+    let ai = 0;
+    const pushAudioUntil = async sec => {
+      while (a && ai < as.length && as[ai].pts / a.timescale - t0 <= sec) {
+        const s = as[ai], data = await aLoad(ai++);
+        writer.add(aOut, { data, pts: Math.max(0, Math.round(s.pts - t0 * a.timescale)), dur: s.dur });
+      }
+    };
+    const started = performance.now();
+    try {
+      for (let i = 0; i < vs.length; i++) {
+        if (signal && signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
+        if (err) throw err;
+        const s = vs[i], sec = s.pts / v.timescale - t0;
+        await pushAudioUntil(sec + 1);                        // sound a little ahead of the picture
+        const data = await vLoad(i);
+        decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(sec * 1e6), duration: Math.round(s.dur / v.timescale * 1e6), data }));
+        while (decoder.decodeQueueSize > 12 || encoder.encodeQueueSize > 6) { await new Promise(r => setTimeout(r, 2)); if (err) throw err; }
+        if (onProgress && (i % 15 === 0 || i === vs.length - 1)) {
+          const done = (i + 1) / vs.length, el = (performance.now() - started) / 1000;
+          onProgress({ done, speed: el ? sec / el : 0, eta: done ? el / done - el : 0 });
+        }
+      }
+      await decoder.flush(); await encoder.flush();
+      if (err) throw err;
+      await pushAudioUntil(Infinity);
+      if (!encoded) throw new Error('no video frames came out');
+      const r = await writer.finish();
+      return { ...r, plan: p, info };
+    } catch (e) {
+      if (sink.discard) await sink.discard().catch(() => {});
+      throw e;
+    } finally {
+      try { decoder.close(); } catch(e) {} try { encoder.close(); } catch(e) {}
+    }
+  }
+
   WCRecorder.available = available;
+  WCRecorder.probe = probe;
+  WCRecorder.planExport = plan;
+  WCRecorder.compress = compress;
   WCRecorder.BrowserSink = BrowserSink;
   WCRecorder.NativeSink = NativeSink;
   WCRecorder.LOOKBEHIND = 800;          // ms of encoded data held back so ad starts can be cut out
@@ -1857,6 +2249,7 @@ window.WCRecorder = (() => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     a.innerHTML = `⬇ ${esc(name)}<span>${fmtBytes(blob.size)}</span>`;
     a.addEventListener('click', () => { a.dataset.saved = '1'; });
+    a._blob = blob; a._name = name;
     $('recs').prepend(a);
     a.click();                                   // straight to the Downloads folder
     renderSessionLibrary();
@@ -1961,6 +2354,7 @@ window.WCRecorder = (() => {
     if (k === 'm') { e.preventDefault(); runHotkey('highlight'); }
   });
   window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('exportDlg').hidden) { closeExport(); return; }
     if (e.key === 'Escape' && !$('player').hidden) closePlayer();
     if (e.key === 'Escape' && sel && document.activeElement === document.body) { sel = null; updateSelUI(); }
   });
@@ -2020,6 +2414,7 @@ window.WCRecorder = (() => {
       } else {
         th.onclick = () => openPlayer(it);
         mk('Play', () => openPlayer(it));
+        mk('Export…', () => openExport(it)).title = 'Export a smaller copy (compress)';
         mk('Rename', () => startRename(it, nm));
         mk('Folder', () => native.showFile(it.path)).title = 'Show in folder';
         const del = mk('Delete', async () => {
@@ -2057,11 +2452,25 @@ window.WCRecorder = (() => {
     $('libCount').hidden = !n; $('libCount').textContent = n;
     $('libGrid').innerHTML = n ? '' : '<div class="empty">No recordings in this session yet.</div>';
     $('libNote').textContent = 'Recordings are saved to your Downloads folder. This list shows the ones made since this page was opened.';
+    for (const a of $('recs').children) {
+      if (!a._blob) continue;
+      const it = { name: a._name, blob: a._blob, size: a._blob.size };
+      const card = document.createElement('div'); card.className = 'rcard';
+      const th = document.createElement('div'); th.className = 'rthumb'; th.innerHTML = '<span>Video</span>';
+      const body = document.createElement('div'); body.className = 'rbody';
+      body.innerHTML = `<div class="rname">${esc(it.name)}</div><div class="rmeta">${fmtBytes(it.size)}</div>`;
+      const acts = document.createElement('div'); acts.className = 'ractions';
+      const mk = (label, fn) => { const b = document.createElement('button'); b.className = 'btn small ghost'; b.textContent = label; b.onclick = fn; acts.append(b); return b; };
+      mk('Download again', () => a.click());
+      if (it.blob.type.includes('mp4')) mk('Export…', () => openExport(it)).title = 'Export a smaller copy (compress)';
+      card.append(th, body, acts); $('libGrid').append(card);
+    }
   }
   $('libSearch').oninput = renderLibrary;
 
   function openPlayer(it){
     $('playerName').textContent = it.name;
+    $('playerExport').onclick = () => { closePlayer(); openExport(it); };
     $('playerVideo').src = 'app://adskip/rec/' + encodeURIComponent(it.name);
     $('playerShow').hidden = !native; $('playerShow').onclick = () => native.showFile(it.path);
     const hl = it.highlights || [];
@@ -2077,6 +2486,150 @@ window.WCRecorder = (() => {
   function closePlayer(){ const v = $('playerVideo'); v.pause(); v.removeAttribute('src'); v.load(); $('player').hidden = true; }
   $('playerClose').onclick = closePlayer;
   $('player').onclick = e => { if (e.target === $('player')) closePlayer(); };
+
+
+  // ---------- export a smaller copy (compression) ----------
+  // Re-encodes a recording at a lower bitrate, and optionally a lower resolution or frame rate.
+  // The sound is copied unchanged. Desktop: saved next to the original. Browser: downloaded.
+  const exPrefs = Object.assign({ mode: 'quality', quality: 'balanced', target: '25', custom: 200, res: '0', fps: '0', replace: false },
+                                store.get('set.export', {}));
+  let ex = null;                                   // { it, src, info, ctrl }
+  const exSave = () => store.set('set.export', exPrefs);
+  const setSeg = v => document.querySelectorAll('#exMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  function exOptions(){
+    const o = { mode: exPrefs.mode, quality: exPrefs.quality, maxHeight: +exPrefs.res || 0, fps: +exPrefs.fps || 0 };
+    if (o.mode === 'size') o.targetBytes = (exPrefs.target === 'custom' ? Math.max(1, +exPrefs.custom || 1) : +exPrefs.target) * 1e6;
+    return o;
+  }
+  function exSyncForm(){
+    setSeg(exPrefs.mode);
+    $('exQualityRow').hidden = exPrefs.mode !== 'quality'; $('exSizeRow').hidden = exPrefs.mode !== 'size';
+    $('exQuality').value = exPrefs.quality; $('exTarget').value = exPrefs.target; $('exCustom').value = exPrefs.custom;
+    $('exCustomRow').hidden = exPrefs.target !== 'custom';
+    $('exRes').value = exPrefs.res; $('exFps').value = exPrefs.fps;
+    if ($('exRes').selectedOptions[0] && $('exRes').selectedOptions[0].disabled) $('exRes').value = '0';
+    if ($('exFps').selectedOptions[0] && $('exFps').selectedOptions[0].disabled) $('exFps').value = '0';
+    $('exReplace').checked = !!exPrefs.replace;
+  }
+  function exEstimate(){
+    const note = $('exEstNote'); note.className = 'note'; note.textContent = '';
+    if (!ex || !ex.info) return;
+    const info = ex.info, o = exOptions(), p = WCRecorder.planExport(info, o);
+    $('exEstSize').textContent = 'About ' + fmtBytes(p.bytes);
+    const pct = Math.round((1 - p.bytes / info.size) * 100);
+    $('exEstSave').textContent = pct > 0 ? `${pct}% smaller` : '';
+    const what = `${p.width} × ${p.height}, ${p.fps} fps, ${(p.bitrate / 1e6).toFixed(p.bitrate < 1e6 ? 2 : 1)} Mbps video`;
+    if (o.mode === 'size' && info.audioBytes > o.targetBytes * 0.9) {
+      note.className = 'note warn'; note.textContent = `The sound alone takes ${fmtBytes(info.audioBytes)}, so the copy can't fit in ${fmtBytes(o.targetBytes)}. Pick a bigger size.`;
+    } else if (p.noGain) {
+      note.textContent = `${what}. This recording is already small${info.audioBps > info.videoBps ? ' (most of it is sound)' : ''}, so the copy won't save much.`;
+    } else if (p.tooSmall) {
+      note.className = 'note warn';
+      note.textContent = `${what}. That's very little room for ${fmt(info.duration)} of video, so the picture will look blocky.` +
+                         (p.height > 720 ? ' A lower resolution will look better at this size.' : p.fps > 30 ? ' 30 fps will look better at this size.' : '');
+    } else note.textContent = what + '.';
+  }
+  async function openExport(it){
+    if (!WCRecorder.available()) { toast('Exporting needs a browser with WebCodecs (Chrome, Edge or the desktop app).', 'err'); return; }
+    if (ex && ex.ctrl) { toast('An export is already running.', 'info'); $('exportDlg').hidden = false; return; }
+    const src = it.blob || 'app://adskip/rec/' + encodeURIComponent(it.name);
+    ex = { it, src, info: null, ctrl: null };
+    $('exTitle').textContent = 'Export a smaller copy'; $('exSrc').textContent = `${it.name} · reading…`;
+    $('exProg').hidden = true; $('exBar').style.width = '0';
+    $('exGo').disabled = true; $('exGo').hidden = false; $('exCancel').textContent = 'Cancel';
+    $('exReplaceRow').hidden = !native || !it.path;
+    $('exEstSize').textContent = '…'; $('exEstSave').textContent = ''; $('exEstNote').textContent = '';
+    setExFormDisabled(false);
+    exSyncForm();
+    $('exportDlg').hidden = false;
+    const mine = ex;
+    try {
+      if (!/\.mp4$/i.test(it.name)) throw new Error('Only MP4 recordings can be compressed. WebM recordings can\'t be read here yet.');
+      const info = await WCRecorder.probe(src);
+      if (ex !== mine) return;
+      ex.info = info;
+      $('exSrc').textContent = `${it.name} · ${info.width} × ${info.height} · ${Math.round(info.fps)} fps · ${fmt(info.duration)} · ${fmtBytes(info.size)}`;
+      for (const op of $('exRes').options) op.disabled = +op.value > 0 && +op.value >= info.height;
+      for (const op of $('exFps').options) op.disabled = +op.value > 0 && +op.value >= Math.round(info.fps) - 1;
+      exSyncForm();
+      if (!info.supported) throw new Error(`This recording's video (${info.codec}) can't be decoded on this computer.`);
+      $('exGo').disabled = false;
+      exEstimate();
+    } catch (e) {
+      if (ex !== mine) return;
+      $('exEstSize').textContent = 'Can\'t export this one'; $('exEstSave').textContent = '';
+      $('exEstNote').className = 'note warn'; $('exEstNote').textContent = e.message.replace(/^Error: /, '').replace(/^\w/, c => c.toUpperCase());
+    }
+  }
+  function setExFormDisabled(on){
+    ['exQuality', 'exTarget', 'exCustom', 'exRes', 'exFps', 'exReplace'].forEach(id => $(id).disabled = on);
+    document.querySelectorAll('#exMode button').forEach(b => b.disabled = on);
+  }
+  function closeExport(force){
+    if (ex && ex.ctrl && !force) {                        // running: Cancel first
+      if (!$('exCancel').dataset.confirm) { $('exCancel').dataset.confirm = '1'; $('exCancel').textContent = 'Stop export?'; setTimeout(() => { delete $('exCancel').dataset.confirm; if (ex && ex.ctrl) $('exCancel').textContent = 'Cancel'; }, 3000); return; }
+      ex.ctrl.abort(); return;
+    }
+    $('exportDlg').hidden = true; delete $('exCancel').dataset.confirm;
+    if (!(ex && ex.ctrl)) ex = null;
+  }
+  async function runExport(){
+    if (!ex || !ex.info || ex.ctrl) return;
+    const it = ex.it, opts = exOptions(), stem = it.name.replace(/\.(mp4|webm)$/i, '');
+    const outName = `${stem} (smaller).mp4`;
+    ex.ctrl = new AbortController();
+    setExFormDisabled(true); $('exGo').hidden = true; $('exCancel').textContent = 'Cancel';
+    $('exProg').hidden = false; $('exPct').textContent = 'Starting…'; $('exEta').textContent = '';
+    $('exTitle').textContent = 'Exporting…';
+    const t0 = performance.now();
+    let sink = null;
+    try {
+      sink = it.blob ? await new WCRecorder.BrowserSink().open() : await new WCRecorder.NativeSink(outName).open();
+      const r = await WCRecorder.compress({ src: ex.src, sink, opts, signal: ex.ctrl.signal, onProgress: p => {
+        $('exBar').style.width = (p.done * 100).toFixed(1) + '%';
+        $('exPct').textContent = `${Math.floor(p.done * 100)}%`;
+        if (performance.now() - t0 > 1500 && p.speed) $('exEta').textContent = `${p.speed.toFixed(1)}× real time · about ${fmt(Math.max(1, p.eta))} left`;
+      } });
+      const size = r.blob ? r.blob.size : r.size, pct = Math.round((1 - size / ex.info.size) * 100);
+      const summary = `${fmtBytes(size)}${pct > 0 ? `, ${pct}% smaller` : ''}`;
+      if (r.blob) {                                      // browser: download it
+        const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = outName;
+        a.innerHTML = `⬇ ${esc(outName)}<span>${fmtBytes(size)}</span>`; a._blob = r.blob; a._name = outName;
+        $('recs').prepend(a); a.click();
+        renderSessionLibrary();
+        toast(`Saved "${outName}" (${summary}) to your Downloads folder.`, 'ok');
+      } else {
+        let file = r.file, name = r.name;
+        if (it.highlights && it.highlights.length) await native.writeHighlights(file, it.highlights).catch(() => {});
+        if ($('exReplace').checked && it.path) {         // swap in the smaller copy under the original name
+          try {
+            await native.trashRecording(it.path);
+            const rn = await native.renameRecording(file, stem); file = rn.path; name = rn.name;
+          } catch (e) { toast('The copy was saved, but the original could not be moved to the Trash: ' + e.message, 'err'); }
+        }
+        toast(`Saved "${name}" (${summary}).`, 'ok', [{ label: 'Show in folder', fn: () => native.showFile(file) }], 9000);
+        refreshLibrary();
+      }
+      ex.ctrl = null; closeExport(true); ex = null;
+    } catch (e) {
+      const cancelled = e && e.name === 'AbortError';
+      ex.ctrl = null;
+      if (cancelled) { closeExport(true); ex = null; toast('Export cancelled.', 'info', [], 2500); return; }
+      setExFormDisabled(false); $('exGo').hidden = false; $('exProg').hidden = true; $('exTitle').textContent = 'Export a smaller copy';
+      $('exEstNote').className = 'note warn'; $('exEstNote').textContent = 'The export failed: ' + String(e && e.message || e);
+    }
+  }
+  document.querySelectorAll('#exMode button').forEach(b => b.onclick = () => { exPrefs.mode = b.dataset.v; exSave(); exSyncForm(); exEstimate(); });
+  $('exQuality').onchange = () => { exPrefs.quality = $('exQuality').value; exSave(); exEstimate(); };
+  $('exTarget').onchange = () => { exPrefs.target = $('exTarget').value; exSave(); exSyncForm(); exEstimate(); if (exPrefs.target === 'custom') $('exCustom').focus(); };
+  $('exCustom').oninput = () => { exPrefs.custom = Math.max(1, +$('exCustom').value || 1); exSave(); exEstimate(); };
+  $('exRes').onchange = () => { exPrefs.res = $('exRes').value; exSave(); exEstimate(); };
+  $('exFps').onchange = () => { exPrefs.fps = $('exFps').value; exSave(); exEstimate(); };
+  $('exReplace').onchange = () => { exPrefs.replace = $('exReplace').checked; exSave(); };
+  $('exGo').onclick = runExport;
+  $('exCancel').onclick = () => closeExport();
+  $('exClose').onclick = () => closeExport();
+  $('exportDlg').onclick = e => { if (e.target === $('exportDlg') && !(ex && ex.ctrl)) closeExport(); };
 
   // ---------- settings ----------
   function updateEstimate(){
