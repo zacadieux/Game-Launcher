@@ -162,6 +162,23 @@
         "name": "LANShare",
         "exe": "LANShare.exe"
       }
+    },
+    {
+      "id": "clipskip",
+      "title": "ClipSkip",
+      "tagline": "Record gameplay. Skip the ads.",
+      "description": "Record your games at 60 fps with Instant Replay (save the last moments with Ctrl+Alt+S), highlights and your microphone mixed in, or record videos with the ads cut out automatically. Recordings save to Videos/ClipSkip as they record.",
+      "genre": "Video",
+      "accent": "#8b5cf6",
+      "cover": "https://raw.githubusercontent.com/zacadieux/Game-Launcher/main/games/clipskip/cover.png",
+      "kind": "app",
+      "type": "program",
+      "detect": {
+        "linux": [
+          "/opt/clipskip/clipskip",
+          "/usr/bin/clipskip"
+        ]
+      }
     }
   ]
 }
