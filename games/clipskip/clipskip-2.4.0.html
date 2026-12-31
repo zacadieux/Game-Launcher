@@ -147,7 +147,11 @@
   .rname{font-weight:600;font-size:13.5px;word-break:break-word}
   .rname input{width:100%;padding:3px 6px}
   .rmeta{color:var(--muted);font-size:12px}
-  .ractions{display:flex;gap:4px;padding:0 8px 8px;flex-wrap:wrap}
+  .ractions{display:flex;gap:2px;padding:0 8px 8px;align-items:center}
+  .ractions .push{margin-left:auto}
+  .ractions .ico{padding:5px 7px;display:inline-flex;align-items:center}
+  .ractions .ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .lib-sum{font-size:13px;font-weight:500;color:var(--muted);margin-left:8px}
   .empty{color:var(--muted);text-align:center;padding:60px 20px;border:1px dashed var(--line2);border-radius:var(--r)}
   #recs a{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;color:var(--accent);text-decoration:none;background:var(--panel)}
   #recs a span{color:var(--muted)}
@@ -196,6 +200,21 @@
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:60;display:flex;align-items:center;justify-content:center;padding:30px}
   .modal-box{background:var(--panel);border:1px solid var(--line2);border-radius:14px;width:min(1100px,100%);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
   .modal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  /* trim bar in the player */
+  .trim{padding:12px 14px 14px;border-top:1px solid var(--line);display:grid;gap:10px}
+  .trim-track{position:relative;height:30px;border-radius:7px;background:var(--bg);border:1px solid var(--line2);cursor:pointer;touch-action:none}
+  .trim-range{position:absolute;top:0;bottom:0;background:rgba(124,92,255,.28);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+  .trim-quick{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(124,92,255,.14) 0 5px,transparent 5px 10px);pointer-events:none}
+  .trim-h{position:absolute;top:-3px;bottom:-3px;width:12px;margin-left:-6px;border-radius:4px;background:var(--accent);cursor:ew-resize;box-shadow:0 0 0 2px var(--panel)}
+  .trim-h::after{content:"";position:absolute;left:5px;top:9px;bottom:9px;width:2px;background:rgba(255,255,255,.7);border-radius:1px}
+  .trim-head{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;pointer-events:none;border-radius:1px}
+  .trim-key{position:absolute;bottom:0;width:1px;height:6px;background:var(--line2);pointer-events:none}
+  .trim-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+  .trim-row .t{color:var(--text);font-weight:600;min-width:58px}
+  .trim-row .sep{flex:1}
+  .trim-note{color:var(--muted);font-size:12.5px;min-height:1em}
+  .trim-note.busy{color:var(--text)}
+  kbd{font:11px ui-monospace,monospace;border:1px solid var(--line2);border-radius:4px;padding:0 4px;color:var(--muted)}
   .modal-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .modal video{display:block;width:100%;max-height:75vh;background:#000}
   /* Export (compression) dialog */
@@ -227,7 +246,7 @@
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1b2029"/><rect x="40" y="64" width="176" height="112" rx="14" fill="none" stroke="#60a5fa" stroke-width="12"/><circle cx="128" cy="120" r="30" fill="#ef4444"/><rect x="150" y="164" width="70" height="40" rx="10" fill="#f59e0b"/></svg>
-    ClipSkip <span id="ver">v2.3.0</span>
+    ClipSkip <span id="ver">v2.4.0</span>
   </div>
   <div class="modes" role="radiogroup" aria-label="What are you recording?">
     <button class="mode" data-mode="gameplay" role="radio" title="Gameplay: 60 fps, Instant Replay, microphone, highlights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.95 3.4l-1 6.3A2.5 2.5 0 0 0 4.2 17.6c.8 0 1.5-.4 2-1L8 14.5h8l1.8 2.1c.5.6 1.2 1 2 1a2.5 2.5 0 0 0 2.45-2.9l-1-6.3A4 4 0 0 0 17.3 5Z"/></svg>Gameplay</button>
@@ -375,8 +394,12 @@
 <!-- ================= LIBRARY ================= -->
 <section class="view" id="view-library">
   <div class="lib-head">
-    <h1>Recordings</h1>
+    <h1>Recordings <span class="lib-sum" id="libSum"></span></h1>
     <input type="search" id="libSearch" placeholder="Search recordings">
+    <select id="libSort" title="Sort" style="width:auto">
+      <option value="new">Newest first</option><option value="old">Oldest first</option>
+      <option value="big">Largest first</option><option value="name">By name</option>
+    </select>
     <button class="btn" id="btnFolder" hidden>Open folder</button>
   </div>
   <div id="libGrid"></div>
@@ -431,13 +454,13 @@
     <div class="card" id="cardFolder" hidden>
       <h2>Where recordings go</h2>
       <code class="path" id="saveDir"></code>
-      <div class="row" style="margin-top:10px"><button class="btn" id="btnFolder2">Open folder</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="btnFolder2">Open folder</button><button class="btn" id="btnChangeDir">Change…</button><button class="btn ghost small" id="btnResetDir" hidden>Use Videos/ClipSkip</button></div>
       <p class="hint">Recordings are written to this folder as they record, so even if the computer shuts off mid-recording, everything up to that moment is kept.</p>
     </div>
 
     <div class="card">
       <h2>About</h2>
-      <p style="margin:0">ClipSkip <span id="verAbout">2.3.0</span></p>
+      <p style="margin:0">ClipSkip <span id="verAbout">2.4.0</span></p>
       <p class="hint">Ad markers and settings are saved on this computer.</p>
       <div class="row" style="margin-top:10px"><button class="btn small" id="btnShowGuide">Show the getting-started guide</button></div>
     </div>
@@ -512,8 +535,21 @@
 
 <div class="modal" id="player" hidden>
   <div class="modal-box">
-    <div class="modal-head"><b id="playerName"></b><button class="btn small" id="playerExport" title="Export a smaller copy">Export…</button><button class="btn small" id="playerShow" hidden>Show in folder</button><button class="icon-btn" id="playerClose" title="Close (Esc)">✕</button></div>
+    <div class="modal-head"><b id="playerName"></b><button class="btn small" id="playerTrim" title="Save part of this recording (T)">✂ Trim</button><button class="btn small" id="playerExport" title="Export a smaller copy">Export…</button><button class="btn small" id="playerShow" hidden>Show in folder</button><button class="icon-btn" id="playerClose" title="Close (Esc)">✕</button></div>
     <video id="playerVideo" controls></video>
+    <div class="trim" id="trimBox" hidden>
+      <div class="trim-track" id="trimTrack"><div class="trim-quick" id="trimQuickBand"></div><div class="trim-range" id="trimRange"></div><div class="trim-h" id="trimA" title="Start"></div><div class="trim-h" id="trimB" title="End"></div><div class="trim-head" id="trimHead"></div></div>
+      <div class="trim-row">
+        <span class="hint" style="margin:0">Start</span><span class="t" id="trimAT">0:00.0</span><button class="btn small ghost" id="trimSetA" title="Start at the current spot (I)">Set start <kbd>I</kbd></button>
+        <span class="hint" style="margin:0 0 0 8px">End</span><span class="t" id="trimBT">0:00.0</span><button class="btn small ghost" id="trimSetB" title="End at the current spot (O)">Set end <kbd>O</kbd></button>
+        <span class="hint" style="margin:0 0 0 8px">Length</span><span class="t" id="trimLen">0:00</span>
+        <span class="sep"></span>
+        <label class="switch" style="margin:0" title="Re-encodes the clip so it starts exactly where you chose. Slower."><input type="checkbox" id="trimExact"> Exact cut</label>
+        <button class="btn small" id="trimPreview" title="Play the clip from its start">▶ Preview</button>
+        <button class="btn small primary" id="trimSave">Save clip</button>
+      </div>
+      <div class="trim-note" id="trimNote"></div>
+    </div>
     <div class="hl-list" id="playerHl" hidden></div>
   </div>
 </div>
@@ -1279,14 +1315,31 @@ window.WCRecorder = (() => {
     const cfg = decoderConfig(v);
     let supported = false;
     try { supported = !!cfg && (await VideoDecoder.isConfigSupported(cfg)).supported; } catch(e) {}
-    return { size: rd.size, duration, width: v.width, height: v.height, fps: duration ? vs.length / duration : 30,
+    const keys = vs.filter(s => s.key).map(s => (s.pts - first) / v.timescale);
+    const bframes = vs.some(s => s.pts !== s.dts + (vs[0].pts - vs[0].dts));
+    return { size: rd.size, duration, width: v.width, height: v.height, fps: duration ? vs.length / duration : 30, keys, bframes,
              videoBps: duration ? vBytes * 8 / duration : 0, audioBps: duration ? aBytes * 8 / duration : 0, audioBytes: aBytes,
              codec: cfg ? cfg.codec : v.type, supported, hasAudio: !!a };
   }
 
+  // start/end of a trim, clamped to the recording (seconds from its start)
+  function trimSpan(info, opts){
+    const start = Math.max(0, Math.min(+opts.start || 0, info.duration)), end = Math.max(start, Math.min(opts.end > 0 ? +opts.end : Infinity, info.duration));
+    return { start, end, dur: end - start };
+  }
+  // where a quick (no re-encode) cut really starts: the keyframe at or before the chosen start
+  function quickStart(info, start){
+    let k = 0; for (const t of info.keys || [0]) { if (t <= start + 0.02) k = t; else break; }
+    return k;
+  }
   const EXPORT_BPP = { light: 0.075, balanced: 0.045, strong: 0.026 };   // bits per pixel per frame
   // The video bitrate an export will use (also shown in the dialog before starting)
   function plan(info, opts){
+    const span = trimSpan(info, opts);
+    if (span.dur < info.duration - 0.01) {           // a trimmed part: scale the numbers to its length
+      const k = span.dur / Math.max(0.01, info.duration);
+      info = { ...info, duration: span.dur, audioBytes: info.audioBytes * k, size: info.size * k };
+    }
     let w = info.width, h = info.height;
     if (opts.maxHeight && h > opts.maxHeight) { const k = opts.maxHeight / h; w *= k; h *= k; }
     w = Math.max(2, Math.round(w / 2) * 2); h = Math.max(2, Math.round(h / 2) * 2);
@@ -1299,7 +1352,7 @@ window.WCRecorder = (() => {
     bitrate = Math.round(Math.min(bitrate, info.videoBps * (opts.mode === 'size' ? 0.97 : 0.8), 40e6));
     bitrate = Math.max(bitrate, 20000);
     const bytes = (bitrate * info.duration + info.audioBytes * 8) / 8 + 20000;
-    return { width: w, height: h, fps, bitrate, bytes, tooSmall: bitrate < w * h * fps * 0.012 && bitrate < info.videoBps * 0.5,
+    return { width: w, height: h, fps, bitrate, bytes, srcBytes: info.size, tooSmall: bitrate < w * h * fps * 0.012 && bitrate < info.videoBps * 0.5,
              noGain: bytes > info.size * 0.9 };
   }
 
@@ -1321,6 +1374,7 @@ window.WCRecorder = (() => {
       vOut.entry = pick.kind === 'avc' ? visualEntry('avc1', p.width, p.height, box('avcC', desc || []))
                                        : visualEntry('vp09', p.width, p.height, full('vpcC', 1, 0, [0, 41, (8<<4) | (1<<1), 1, 1, 1], u16(0)));
     });
+    const span = trimSpan(info, opts), S = span.start, E = span.end;
     const vs = v.samples, as = a ? a.samples : [];
     const t0 = Math.min(vs.length ? Math.min(...vs.slice(0, 64).map(s => s.pts)) / v.timescale : 0, as.length ? as[0].pts / a.timescale : Infinity);
     let err = null, encoded = 0, lastOut = -Infinity, lastKey = -Infinity, decodedCount = 0;
@@ -1357,12 +1411,16 @@ window.WCRecorder = (() => {
       output: frame => {
         decodedCount++;
         const ts = frame.timestamp;
+        if (ts < S * 1e6 - 500 || ts >= E * 1e6 - 500) { frame.close(); return; }     // outside the trimmed part
         if (ts - lastOut < 1e6 / p.fps * 0.85 || err) { frame.close(); return; }    // fewer frames per second, if asked
         lastOut = ts;
         let f = frame;
         if (canvas) { cx.drawImage(frame, 0, 0, p.width, p.height); f = new VideoFrame(canvas, { timestamp: ts, duration: frame.duration || undefined }); frame.close(); }
         const key = ts - lastKey >= 2e6; if (key) lastKey = ts;
-        try { encoder.encode(f, { keyFrame: key }); } catch(e) { err = err || e; }
+        try {
+          if (S > 0) { const g = new VideoFrame(f, { timestamp: Math.round(ts - S * 1e6) }); if (f !== frame) f.close(); f = g; }
+          encoder.encode(f, { keyFrame: key });
+        } catch(e) { err = err || e; }
         f.close();
       },
       error: e => { err = err || e; }
@@ -1370,15 +1428,21 @@ window.WCRecorder = (() => {
     decoder.configure(dcfg);
 
     let ai = 0;
+    while (a && ai < as.length && as[ai].pts / a.timescale - t0 < S - 0.001) ai++;     // sound before the trim start
     const pushAudioUntil = async sec => {
+      sec = Math.min(sec, E - 0.001);
       while (a && ai < as.length && as[ai].pts / a.timescale - t0 <= sec) {
         const s = as[ai], data = await aLoad(ai++);
-        writer.add(aOut, { data, pts: Math.max(0, Math.round(s.pts - t0 * a.timescale)), dur: s.dur });
+        writer.add(aOut, { data, pts: Math.max(0, Math.round(s.pts - (t0 + S) * a.timescale)), dur: s.dur });
       }
     };
     const started = performance.now();
     try {
-      for (let i = 0; i < vs.length; i++) {
+      let i0 = 0;                                         // decode from the keyframe at or before the start
+      for (let i = 0; i < vs.length; i++) if (vs[i].key && vs[i].pts / v.timescale - t0 <= S + 0.001) i0 = i; else if (vs[i].pts / v.timescale - t0 > S) break;
+      let i1 = vs.length;                                 // ...until the picture passes the end (plus a little for reordered frames)
+      if (E < info.duration) for (let i = i0; i < vs.length; i++) if (vs[i].dts / v.timescale - t0 >= E + 0.2) { i1 = i; break; }
+      for (let i = i0; i < i1; i++) {
         if (signal && signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
         if (err) throw err;
         const s = vs[i], sec = s.pts / v.timescale - t0;
@@ -1386,14 +1450,14 @@ window.WCRecorder = (() => {
         const data = await vLoad(i);
         decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp: Math.round(sec * 1e6), duration: Math.round(s.dur / v.timescale * 1e6), data }));
         while (decoder.decodeQueueSize > 12 || encoder.encodeQueueSize > 6) { await new Promise(r => setTimeout(r, 2)); if (err) throw err; }
-        if (onProgress && (i % 15 === 0 || i === vs.length - 1)) {
-          const done = (i + 1) / vs.length, el = (performance.now() - started) / 1000;
-          onProgress({ done, speed: el ? sec / el : 0, eta: done ? el / done - el : 0 });
+        if (onProgress && (i % 15 === 0 || i === i1 - 1)) {
+          const done = (i + 1 - i0) / (i1 - i0), el = (performance.now() - started) / 1000;
+          onProgress({ done, speed: el ? Math.max(0, sec - S) / el : 0, eta: done ? el / done - el : 0 });
         }
       }
       await decoder.flush(); await encoder.flush();
       if (err) throw err;
-      await pushAudioUntil(Infinity);
+      await pushAudioUntil(E);
       if (!encoded) throw new Error('no video frames came out');
       const r = await writer.finish();
       return { ...r, plan: p, info };
@@ -1405,7 +1469,47 @@ window.WCRecorder = (() => {
     }
   }
 
+
+  // Save part of a recording without re-encoding: video and sound packets are copied as they are,
+  // so it's fast and loses no quality. The cut starts at the keyframe at or before `start`.
+  async function trimQuick(args){
+    try { return await trimQuickInner(args); }
+    catch (e) { if (args.sink && args.sink.discard) await args.sink.discard().catch(() => {}); throw e; }
+  }
+  async function trimQuickInner({ src, sink, start, end, onProgress, signal }){
+    const rd = await openReader(src), m = await demux(rd), v = m.video, a = m.audio;
+    const info = await probe(src);
+    if (info.bframes) throw new Error('this file needs an exact cut');
+    const span = trimSpan(info, { start, end }), S = quickStart(info, span.start), E = span.end;
+    const vs = v.samples, as = a ? a.samples : [];
+    const t0 = Math.min(Math.min(...vs.slice(0, 64).map(s => s.pts)) / v.timescale, as.length ? as[0].pts / a.timescale : Infinity);
+    const vOut = { id: 1, kind: 'vide', timescale: v.timescale, width: v.width, height: v.height, entry: v.entryBytes };
+    const aOut = a ? { id: 2, kind: 'soun', timescale: a.timescale, entry: a.entryBytes } : null;
+    const writer = new FragWriter(sink, vOut, aOut, () => {});
+    const sec = (x, t) => x.pts / t.timescale - t0;
+    let i0 = vs.findIndex(x => x.key && Math.abs(sec(x, v) - S) < 0.002); if (i0 < 0) i0 = 0;
+    let i1 = vs.findIndex((x, i) => i > i0 && sec(x, v) >= E - 0.001); if (i1 < 0) i1 = vs.length;
+    const vLoadAt = async i => rd.read(vs[i].offset, vs[i].size);
+    let ai = 0; while (a && ai < as.length && sec(as[ai], a) < S - 0.001) ai++;
+    const base = Math.round((t0 + S) * v.timescale);
+    for (let i = i0; i < i1; i++) {
+      if (signal && signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const s = vs[i], t = sec(s, v);
+      while (a && ai < as.length && sec(as[ai], a) <= Math.min(t + 0.5, E - 0.001)) {
+        const x = as[ai++]; writer.add(aOut, { data: await rd.read(x.offset, x.size), pts: Math.max(0, Math.round(x.pts - (t0 + S) * a.timescale)), dur: x.dur });
+      }
+      writer.add(vOut, { data: await vLoadAt(i), pts: Math.max(0, s.pts - base), dur: s.dur, key: s.key });
+      if (onProgress && i % 30 === 0) onProgress({ done: (i + 1 - i0) / (i1 - i0) });
+    }
+    while (a && ai < as.length && sec(as[ai], a) < E - 0.001) {
+      const x = as[ai++]; writer.add(aOut, { data: await rd.read(x.offset, x.size), pts: Math.max(0, Math.round(x.pts - (t0 + S) * a.timescale)), dur: x.dur });
+    }
+    const r = await writer.finish();
+    return { ...r, start: S, end: E };
+  }
   WCRecorder.available = available;
+  WCRecorder.trimQuick = trimQuick;
+  WCRecorder.quickStart = quickStart;
   WCRecorder.probe = probe;
   WCRecorder.planExport = plan;
   WCRecorder.compress = compress;
@@ -2355,6 +2459,15 @@ window.WCRecorder = (() => {
   });
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('exportDlg').hidden) { closeExport(); return; }
+    if (!$('player').hidden && $('exportDlg').hidden && !/INPUT|SELECT|TEXTAREA/.test((e.target.tagName || '')) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const k = e.key.toLowerCase(), v = $('playerVideo');
+      if (k === 't') { toggleTrim(); e.preventDefault(); return; }
+      if (k === 'i' && trim.dur) { if (!trim.on) toggleTrim(true); trimSet('a', v.currentTime); e.preventDefault(); return; }
+      if (k === 'o' && trim.dur) { if (!trim.on) toggleTrim(true); trimSet('b', v.currentTime); e.preventDefault(); return; }
+      if (k === ' ' && e.target !== v) { v.paused ? v.play().catch(() => {}) : v.pause(); e.preventDefault(); return; }
+      if (k === 'arrowleft' || k === 'arrowright') { if (e.target !== v) { v.currentTime = Math.max(0, v.currentTime + (k === 'arrowleft' ? -5 : 5)); e.preventDefault(); } return; }
+      if (k === ',' || k === '.') { v.pause(); v.currentTime = Math.max(0, v.currentTime + (k === ',' ? -1 : 1) / 30); e.preventDefault(); return; }
+    }
     if (e.key === 'Escape' && !$('player').hidden) closePlayer();
     if (e.key === 'Escape' && sel && document.activeElement === document.body) { sel = null; updateSelUI(); }
   });
@@ -2392,8 +2505,12 @@ window.WCRecorder = (() => {
   }
   function renderLibrary(){
     const grid = $('libGrid'), q = $('libSearch').value.trim().toLowerCase();
-    const items = libItems.filter(i => !q || i.name.toLowerCase().includes(q));
+    const sort = $('libSort').value;
+    const items = libItems.filter(i => !q || i.name.toLowerCase().includes(q)).sort(
+      sort === 'old' ? (a, b) => a.mtime - b.mtime : sort === 'big' ? (a, b) => b.size - a.size
+      : sort === 'name' ? (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) : (a, b) => b.mtime - a.mtime);
     $('libCount').hidden = !libItems.length; $('libCount').textContent = libItems.length;
+    $('libSum').textContent = libItems.length ? `${libItems.length} · ${fmtBytes(libItems.reduce((x, i) => x + (i.size || 0), 0))}` : '';
     grid.innerHTML = '';
     if (!libItems.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No recordings yet. They\'ll show up here as soon as you start recording.</div>'; return; }
     if (!items.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No recordings match your search.</div>'; return; }
@@ -2412,13 +2529,16 @@ window.WCRecorder = (() => {
         th.innerHTML = '<span class="live">● RECORDING</span><span>Being written now</span>';
         mk('Show in folder', () => native.showFile(it.path));
       } else {
-        th.onclick = () => openPlayer(it);
-        mk('Play', () => openPlayer(it));
-        mk('Export…', () => openExport(it)).title = 'Export a smaller copy (compress)';
+        th.onclick = () => openPlayer(it); th.title = 'Play';
+        const mp4 = /\.mp4$/i.test(it.name);
+        if (mp4) mk('✂ Trim', () => { openPlayer(it); toggleTrim(true); }).title = 'Save part of this recording';
+        if (mp4) mk('Export…', () => openExport(it)).title = 'Export a smaller copy (compress)';
         mk('Rename', () => startRename(it, nm));
-        mk('Folder', () => native.showFile(it.path)).title = 'Show in folder';
-        const del = mk('Delete', async () => {
-          if (!del.dataset.confirm) { del.dataset.confirm = '1'; del.textContent = 'Move to Trash?'; del.classList.add('danger-text'); setTimeout(() => { delete del.dataset.confirm; del.textContent = 'Delete'; del.classList.remove('danger-text'); }, 3500); return; }
+        const ico = (svg, title, fn, cls = '') => { const b = mk('', fn, 'ico ' + cls); b.innerHTML = svg; b.title = title; b.setAttribute('aria-label', title); return b; };
+        ico('<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>', 'Show in folder', () => native.showFile(it.path), 'push');
+        const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+        const del = ico(TRASH, 'Move to Trash', async () => {
+          if (!del.dataset.confirm) { del.dataset.confirm = '1'; del.textContent = 'Move to Trash?'; del.classList.add('danger-text'); setTimeout(() => { delete del.dataset.confirm; del.innerHTML = TRASH; del.classList.remove('danger-text'); }, 3500); return; }
           try { await native.trashRecording(it.path); toast(`Moved "${it.name}" to the Trash.`, 'info'); refreshLibrary(); }
           catch(e) { toast('Could not delete it: ' + e.message, 'err'); }
         });
@@ -2449,6 +2569,7 @@ window.WCRecorder = (() => {
   }
   function renderSessionLibrary(){
     const n = $('recs').children.length;
+    $('libSearch').hidden = $('libSort').hidden = true;
     $('libCount').hidden = !n; $('libCount').textContent = n;
     $('libGrid').innerHTML = n ? '' : '<div class="empty">No recordings in this session yet.</div>';
     $('libNote').textContent = 'Recordings are saved to your Downloads folder. This list shows the ones made since this page was opened.';
@@ -2467,10 +2588,13 @@ window.WCRecorder = (() => {
     }
   }
   $('libSearch').oninput = renderLibrary;
+  $('libSort').value = store.get('set.libSort', 'new');
+  $('libSort').onchange = () => { store.set('set.libSort', $('libSort').value); renderLibrary(); };
 
   function openPlayer(it){
     $('playerName').textContent = it.name;
-    $('playerExport').onclick = () => { closePlayer(); openExport(it); };
+    trimReset(it);
+    $('playerExport').onclick = () => { const part = trimPart(); closePlayer(); openExport(it, part); };
     $('playerVideo').src = 'app://adskip/rec/' + encodeURIComponent(it.name);
     $('playerShow').hidden = !native; $('playerShow').onclick = () => native.showFile(it.path);
     const hl = it.highlights || [];
@@ -2483,7 +2607,118 @@ window.WCRecorder = (() => {
     $('player').hidden = false;
     $('playerVideo').play().catch(() => {});
   }
-  function closePlayer(){ const v = $('playerVideo'); v.pause(); v.removeAttribute('src'); v.load(); $('player').hidden = true; }
+  function closePlayer(){
+    if (trim.busy) { toast('Saving the clip… it will finish in the background.', 'info', [], 2500); }
+    const v = $('playerVideo'); v.pause(); v.removeAttribute('src'); v.load(); $('player').hidden = true;
+  }
+
+  // ---------- trim: save part of a recording ----------
+  // Quick cut: copies the video as it is (instant, no quality loss), starting at the keyframe at or
+  // before the chosen start (recordings have one every 2 s). Exact cut: re-encodes at high quality.
+  const trim = { it: null, info: null, a: 0, b: 0, dur: 0, on: false, busy: false, preview: false };
+  const fmtT = t => { t = Math.max(0, t); const m = Math.floor(t / 60), sec = t - m * 60; return `${m}:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`; };
+  $('trimExact').checked = !!store.get('set.trimExact', false);
+  function trimReset(it){
+    Object.assign(trim, { it, info: null, a: 0, b: 0, dur: 0, preview: false });
+    $('trimBox').hidden = !trim.on; $('playerTrim').classList.toggle('primary', trim.on);
+    $('playerTrim').hidden = !/\.mp4$/i.test(it.name);
+    if (!/\.mp4$/i.test(it.name)) $('trimBox').hidden = true;
+    [...$('trimTrack').querySelectorAll('.trim-key')].forEach(k => k.remove());
+    $('trimNote').textContent = ''; $('trimNote').className = 'trim-note';
+    $('trimSave').disabled = true;
+    WCRecorder.available() && /\.mp4$/i.test(it.name) && WCRecorder.probe('app://adskip/rec/' + encodeURIComponent(it.name)).then(info => {
+      if (trim.it !== it) return;
+      trim.info = info; trim.dur = info.duration; trim.b = info.duration;
+      if (info.bframes) { $('trimExact').checked = true; $('trimExact').disabled = true; } else $('trimExact').disabled = false;
+      if (info.keys.length < 400) for (const k of info.keys) { const d = document.createElement('div'); d.className = 'trim-key'; d.style.left = (k / info.duration * 100) + '%'; $('trimTrack').append(d); }
+      $('trimSave').disabled = false; trimDraw();
+    }).catch(e => { if (trim.it === it) { $('trimNote').textContent = 'This recording can\'t be trimmed: ' + e.message; $('playerTrim').hidden = true; $('trimBox').hidden = true; } });
+  }
+  const trimPart = () => trim.on && trim.info && (trim.a > 0.05 || trim.b < trim.dur - 0.05) ? { start: trim.a, end: trim.b } : null;
+  function trimDraw(){
+    const D = trim.dur || 1, pc = x => (x / D * 100) + '%';
+    $('trimA').style.left = pc(trim.a); $('trimB').style.left = pc(trim.b);
+    $('trimRange').style.left = pc(trim.a); $('trimRange').style.width = ((trim.b - trim.a) / D * 100) + '%';
+    $('trimAT').textContent = fmtT(trim.a); $('trimBT').textContent = fmtT(trim.b); $('trimLen').textContent = fmtT(trim.b - trim.a).replace(/\.\d$/, '');
+    const exact = $('trimExact').checked, qs = trim.info ? WCRecorder.quickStart(trim.info, trim.a) : trim.a;
+    $('trimQuickBand').style.left = pc(qs); $('trimQuickBand').style.width = exact ? '0' : ((trim.a - qs) / D * 100) + '%';
+    if (trim.busy) return;
+    const n = $('trimNote'); n.className = 'trim-note';
+    if (!trim.info) n.textContent = 'Reading the recording…';
+    else if (trim.info.bframes) n.textContent = 'This file was made by another program, so clips from it are always cut exactly (re-encoded).';
+    else if (exact) n.textContent = 'Exact cut: starts right at ' + fmtT(trim.a) + '. The clip is re-encoded at high quality, which takes a little while.';
+    else if (trim.a - qs > 0.05) n.textContent = `Quick cut: starts at ${fmtT(qs)}, the nearest point before ${fmtT(trim.a)} it can cut without re-encoding. Turn on Exact cut to start right at ${fmtT(trim.a)}.`;
+    else n.textContent = 'Quick cut: saved instantly, with no loss in quality.';
+  }
+  function trimTime(t){ return Math.max(0, Math.min(trim.dur, t)); }
+  function trimSet(which, t){
+    t = trimTime(t);
+    if (which === 'a') trim.a = Math.min(t, trim.b - 0.2); else trim.b = Math.max(t, trim.a + 0.2);
+    trim.a = Math.max(0, trim.a); trim.b = Math.min(trim.dur, trim.b);
+    trimDraw();
+  }
+  function toggleTrim(on){
+    trim.on = on == null ? !trim.on : on; store.set('set.trimOpen', trim.on);
+    $('trimBox').hidden = !trim.on; $('playerTrim').classList.toggle('primary', trim.on); trimDraw();
+  }
+  trim.on = !!store.get('set.trimOpen', false);
+  $('playerTrim').onclick = () => toggleTrim();
+  $('trimSetA').onclick = () => trimSet('a', $('playerVideo').currentTime);
+  $('trimSetB').onclick = () => trimSet('b', $('playerVideo').currentTime);
+  $('trimExact').onchange = () => { store.set('set.trimExact', $('trimExact').checked); trimDraw(); };
+  $('trimPreview').onclick = () => {
+    const v = $('playerVideo'); const exact = $('trimExact').checked;
+    v.currentTime = exact || !trim.info ? trim.a : WCRecorder.quickStart(trim.info, trim.a); trim.preview = true; v.play().catch(() => {});
+  };
+  $('playerVideo').addEventListener('timeupdate', () => {
+    const v = $('playerVideo'); if (!trim.dur) return;
+    $('trimHead').style.left = (v.currentTime / trim.dur * 100) + '%';
+    if (trim.preview && v.currentTime >= trim.b) { v.pause(); trim.preview = false; }
+  });
+  $('playerVideo').addEventListener('seeking', () => { if (trim.preview && Math.abs($('playerVideo').currentTime - trim.a) > 3) trim.preview = false; });
+  // drag the handles, or click the track to jump there
+  (() => {
+    const track = $('trimTrack'); let drag = null;
+    const at = e => { const r = track.getBoundingClientRect(); return (e.clientX - r.left) / r.width * trim.dur; };
+    track.addEventListener('pointerdown', e => {
+      if (!trim.dur) return;
+      drag = e.target === $('trimA') ? 'a' : e.target === $('trimB') ? 'b' : null;
+      track.setPointerCapture(e.pointerId);
+      if (!drag) $('playerVideo').currentTime = trimTime(at(e));
+      e.preventDefault();
+    });
+    track.addEventListener('pointermove', e => {
+      if (!drag) return;
+      trimSet(drag, at(e)); $('playerVideo').currentTime = drag === 'a' ? trim.a : trim.b;
+    });
+    const end = () => { drag = null; };
+    track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end);
+  })();
+  $('trimSave').onclick = async () => {
+    if (!trim.info || trim.busy) return;
+    const it = trim.it, exact = $('trimExact').checked || trim.info.bframes;
+    const stem = it.name.replace(/\.mp4$/i, ''), outName = `${stem} (clip).mp4`;
+    const src = 'app://adskip/rec/' + encodeURIComponent(it.name);
+    trim.busy = true; $('trimSave').disabled = true;
+    const n = $('trimNote'); n.className = 'trim-note busy'; n.textContent = exact ? 'Saving the clip… 0%' : 'Saving the clip…';
+    try {
+      const sink = await new WCRecorder.NativeSink(outName).open();
+      const onProgress = p => { if (exact) n.textContent = `Saving the clip… ${Math.floor(p.done * 100)}%`; };
+      const r = exact
+        ? await WCRecorder.compress({ src, sink, onProgress, opts: { mode: 'quality', quality: 'light', start: trim.a, end: trim.b } })
+        : await WCRecorder.trimQuick({ src, sink, onProgress, start: trim.a, end: trim.b });
+      // keep the highlights that fall inside the clip, moved to the clip's own timeline
+      const from = exact ? trim.a : r.start;
+      const hl = (it.highlights || []).filter(h => h.t >= from && h.t <= trim.b).map(h => ({ ...h, t: h.t - from }));
+      if (hl.length) await native.writeHighlights(r.file, hl).catch(() => {});
+      toast(`Saved "${r.name}" (${fmt(trim.b - (exact ? trim.a : r.start))}, ${fmtBytes(r.size)}).`, 'ok', [{ label: 'Show in folder', fn: () => native.showFile(r.file) }], 8000);
+      n.className = 'trim-note'; n.textContent = `Saved as "${r.name}".`;
+      refreshLibrary();
+    } catch (e) {
+      n.className = 'trim-note'; n.style.color = 'var(--ad)'; n.textContent = 'Couldn\'t save the clip: ' + (e.message || e);
+      setTimeout(() => { n.style.color = ''; }, 6000);
+    } finally { trim.busy = false; $('trimSave').disabled = false; }
+  };
   $('playerClose').onclick = closePlayer;
   $('player').onclick = e => { if (e.target === $('player')) closePlayer(); };
 
@@ -2498,6 +2733,7 @@ window.WCRecorder = (() => {
   const setSeg = v => document.querySelectorAll('#exMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   function exOptions(){
     const o = { mode: exPrefs.mode, quality: exPrefs.quality, maxHeight: +exPrefs.res || 0, fps: +exPrefs.fps || 0 };
+    if (ex && ex.part) { o.start = ex.part.start; o.end = ex.part.end; }
     if (o.mode === 'size') o.targetBytes = (exPrefs.target === 'custom' ? Math.max(1, +exPrefs.custom || 1) : +exPrefs.target) * 1e6;
     return o;
   }
@@ -2516,7 +2752,7 @@ window.WCRecorder = (() => {
     if (!ex || !ex.info) return;
     const info = ex.info, o = exOptions(), p = WCRecorder.planExport(info, o);
     $('exEstSize').textContent = 'About ' + fmtBytes(p.bytes);
-    const pct = Math.round((1 - p.bytes / info.size) * 100);
+    const pct = Math.round((1 - p.bytes / p.srcBytes) * 100);
     $('exEstSave').textContent = pct > 0 ? `${pct}% smaller` : '';
     const what = `${p.width} × ${p.height}, ${p.fps} fps, ${(p.bitrate / 1e6).toFixed(p.bitrate < 1e6 ? 2 : 1)} Mbps video`;
     if (o.mode === 'size' && info.audioBytes > o.targetBytes * 0.9) {
@@ -2529,15 +2765,15 @@ window.WCRecorder = (() => {
                          (p.height > 720 ? ' A lower resolution will look better at this size.' : p.fps > 30 ? ' 30 fps will look better at this size.' : '');
     } else note.textContent = what + '.';
   }
-  async function openExport(it){
+  async function openExport(it, part){
     if (!WCRecorder.available()) { toast('Exporting needs a browser with WebCodecs (Chrome, Edge or the desktop app).', 'err'); return; }
     if (ex && ex.ctrl) { toast('An export is already running.', 'info'); $('exportDlg').hidden = false; return; }
     const src = it.blob || 'app://adskip/rec/' + encodeURIComponent(it.name);
-    ex = { it, src, info: null, ctrl: null };
+    ex = { it, src, info: null, ctrl: null, part: part || null };
     $('exTitle').textContent = 'Export a smaller copy'; $('exSrc').textContent = `${it.name} · reading…`;
     $('exProg').hidden = true; $('exBar').style.width = '0';
     $('exGo').disabled = true; $('exGo').hidden = false; $('exCancel').textContent = 'Cancel';
-    $('exReplaceRow').hidden = !native || !it.path;
+    $('exReplaceRow').hidden = !native || !it.path || !!part;
     $('exEstSize').textContent = '…'; $('exEstSave').textContent = ''; $('exEstNote').textContent = '';
     setExFormDisabled(false);
     exSyncForm();
@@ -2548,7 +2784,8 @@ window.WCRecorder = (() => {
       const info = await WCRecorder.probe(src);
       if (ex !== mine) return;
       ex.info = info;
-      $('exSrc').textContent = `${it.name} · ${info.width} × ${info.height} · ${Math.round(info.fps)} fps · ${fmt(info.duration)} · ${fmtBytes(info.size)}`;
+      $('exSrc').textContent = `${it.name} · ${info.width} × ${info.height} · ${Math.round(info.fps)} fps · ${fmt(info.duration)} · ${fmtBytes(info.size)}` +
+        (ex.part ? ` · exporting ${fmtT(ex.part.start)} to ${fmtT(ex.part.end)} only` : '');
       for (const op of $('exRes').options) op.disabled = +op.value > 0 && +op.value >= info.height;
       for (const op of $('exFps').options) op.disabled = +op.value > 0 && +op.value >= Math.round(info.fps) - 1;
       exSyncForm();
@@ -2576,7 +2813,7 @@ window.WCRecorder = (() => {
   async function runExport(){
     if (!ex || !ex.info || ex.ctrl) return;
     const it = ex.it, opts = exOptions(), stem = it.name.replace(/\.(mp4|webm)$/i, '');
-    const outName = `${stem} (smaller).mp4`;
+    const outName = ex.part ? `${stem} (clip, smaller).mp4` : `${stem} (smaller).mp4`;
     ex.ctrl = new AbortController();
     setExFormDisabled(true); $('exGo').hidden = true; $('exCancel').textContent = 'Cancel';
     $('exProg').hidden = false; $('exPct').textContent = 'Starting…'; $('exEta').textContent = '';
@@ -2590,7 +2827,7 @@ window.WCRecorder = (() => {
         $('exPct').textContent = `${Math.floor(p.done * 100)}%`;
         if (performance.now() - t0 > 1500 && p.speed) $('exEta').textContent = `${p.speed.toFixed(1)}× real time · about ${fmt(Math.max(1, p.eta))} left`;
       } });
-      const size = r.blob ? r.blob.size : r.size, pct = Math.round((1 - size / ex.info.size) * 100);
+      const size = r.blob ? r.blob.size : r.size, pct = Math.round((1 - size / r.plan.srcBytes) * 100);
       const summary = `${fmtBytes(size)}${pct > 0 ? `, ${pct}% smaller` : ''}`;
       if (r.blob) {                                      // browser: download it
         const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = outName;
@@ -2600,8 +2837,10 @@ window.WCRecorder = (() => {
         toast(`Saved "${outName}" (${summary}) to your Downloads folder.`, 'ok');
       } else {
         let file = r.file, name = r.name;
-        if (it.highlights && it.highlights.length) await native.writeHighlights(file, it.highlights).catch(() => {});
-        if ($('exReplace').checked && it.path) {         // swap in the smaller copy under the original name
+        const pa = ex.part || { start: 0, end: Infinity };
+        const hls = (it.highlights || []).filter(h => h.t >= pa.start && h.t <= pa.end).map(h => ({ ...h, t: h.t - pa.start }));
+        if (hls.length) await native.writeHighlights(file, hls).catch(() => {});
+        if ($('exReplace').checked && it.path && !ex.part) {         // swap in the smaller copy under the original name
           try {
             await native.trashRecording(it.path);
             const rn = await native.renameRecording(file, stem); file = rn.path; name = rn.name;
@@ -2725,10 +2964,24 @@ window.WCRecorder = (() => {
     $('btnFolder2').onclick = () => native.openFolder();
     $('cardFolder').hidden = false;
     $('steps').firstElementChild.innerHTML = '<b>Choose screen</b> and pick the window that\'s playing the video.';
+    const showDir = info => { $('saveDir').textContent = info.saveDir; $('btnResetDir').hidden = !info.defaultDir || info.saveDir === info.defaultDir; };
+    let dirInfo = {};
     native.info().then(info => {
+      dirInfo = info;
       $('ver').textContent = 'v' + info.version; $('verAbout').textContent = info.version;
-      $('saveDir').textContent = info.saveDir;
+      showDir(info);
     }).catch(() => {});
+    const changeDir = async reset => {
+      try {
+        const r = await native.setSaveDir(reset);
+        if (!r.changed) return;
+        dirInfo.saveDir = r.saveDir; showDir(dirInfo);
+        toast('New recordings will be saved to ' + r.saveDir + '. Recordings already made stay where they are.', 'ok', [], 6000);
+        refreshLibrary(); updateDisk();
+      } catch (e) { toast(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'err'); }
+    };
+    $('btnChangeDir').onclick = () => changeDir(false);
+    $('btnResetDir').onclick = () => changeDir(true);
     native.onHotkey(runHotkey);
     native.onLibraryChanged(() => refreshLibrary());
     $('hotkeyWrap').hidden = false;

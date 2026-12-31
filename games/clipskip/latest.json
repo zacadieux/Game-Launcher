@@ -1,19 +1,8 @@
 {
- "build": 20300,
- "version": "2.3.0",
- "notes": "New: Export a smaller copy. In the Library (or the player), choose Export… to compress a recording: pick Light, Balanced or Strong, or fit a file size (8 MB for Discord, 25 MB for Gmail, or your own), and optionally drop to 1080p/720p/480p or 30 fps. Sound is kept as is. Can replace the original to save space.",
- "web": {
-  "file": "clipskip-2.3.0.html",
-  "sha256": "22e5ec5d2774a50c75564f3ee5179326b2a3555116e36d63cacbf90b50dadb8b"
- },
- "windows": {
-  "file": "ClipSkip-2.3.0-windows.zip",
-  "sha256": "bd98036112b451eaa2412fce8345bde25483a975ae2a73e91b6ca0709746dae8",
-  "exec": "ClipSkip/ClipSkip.exe"
- },
- "linuxSystem": {
-  "file": "clipskip_2.3.0_amd64.deb",
-  "sha256": "2449ef194d36aea566a8eb443c99971e2553ab84f7dd1750384b316a12ccd0df",
-  "exec": "/opt/clipskip/clipskip"
- }
+ "build": 20400,
+ "version": "2.4.0",
+ "notes": "New: Trim. Open a recording and press Trim (or T), drag the start and end, and Save clip. Quick cuts are instant with no quality loss; Exact cut starts on the exact frame. Also: choose where recordings are saved (Settings), sort the Library (newest, oldest, largest, name) with total size shown, and tidier recording cards. Player keys: Space, arrows, comma/period for single frames, I/O to set start/end.",
+ "web": { "file": "clipskip-2.4.0.html", "sha256": "572e9847863b03e9a9d7896854dc6cd522f6b5bc8dfc46194b637ca0e207602a" },
+ "windows": { "file": "ClipSkip-2.4.0-windows.zip", "sha256": "3e7c809caf14158fa9b0d2362e946d09c097e4068512c8bc158cd0dc3cadb3f6", "exec": "ClipSkip/ClipSkip.exe" },
+ "linuxSystem": { "file": "clipskip_2.4.0_amd64.deb", "sha256": "59a29a8550e5286356339b8b70fae50dc14bd368121e53c4481641efba56fda7", "exec": "/opt/clipskip/clipskip" }
 }
