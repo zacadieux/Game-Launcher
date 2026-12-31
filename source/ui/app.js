@@ -914,6 +914,14 @@
 
   $('#openGames').onclick = () => api('folder').catch((err) => toast(err.message));
 
+  // In the launcher's own window: remember its size, and let the launcher
+  // shrink it if it's bigger than this screen.
+  if (IN_APP_WINDOW) {
+    let sizeTimer = 0;
+    const reportSize = () => api('window', '', { w: innerWidth, h: innerHeight, sw: screen.availWidth, sh: screen.availHeight, dpr: devicePixelRatio }).catch(() => {});
+    setTimeout(reportSize, 500);
+    addEventListener('resize', () => { clearTimeout(sizeTimer); sizeTimer = setTimeout(reportSize, 800); });
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('focus', () => poll());
   poll();

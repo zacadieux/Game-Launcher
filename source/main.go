@@ -27,10 +27,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
-const Version = "1.15.0"
+const Version = "1.16.0"
 
 // appName is the name people see. Package, program and folder names stay
 // "cadieux-games" so existing installs keep their games and update in place.
@@ -172,6 +173,37 @@ type Store struct {
 	MenuShortcutOK bool                  `json:"menuShortcutOK,omitempty"`
 	MenuName       string                `json:"menuName,omitempty"`
 	SavesMoved     bool                  `json:"savesMoved,omitempty"` // browser-game saves moved off the shared address
+	Window         *WindowSize           `json:"window,omitempty"`     // size of the launcher's own window
+}
+
+// WindowSize is the launcher window's inside size and the screen it was on,
+// in the page's pixels (DPR converts them to the screen's own on Windows).
+type WindowSize struct {
+	W   int     `json:"w"`
+	H   int     `json:"h"`
+	SW  int     `json:"sw"`
+	SH  int     `json:"sh"`
+	DPR float64 `json:"dpr"`
+}
+
+// limit is the biggest inside size that fits on the screen with the
+// window's title bar and the taskbar or dock.
+func (ws *WindowSize) limit() (int, int) {
+	if ws == nil || ws.SW < 640 || ws.SH < 480 {
+		return 1 << 20, 1 << 20
+	}
+	return ws.SW - 40, ws.SH - 90
+}
+
+// startSize is the size to open the window at: the size it was last time,
+// or 1440 by 900, never bigger than the screen it was last on.
+func (ws *WindowSize) startSize() (w, h int) {
+	w, h = 1440, 900
+	if ws != nil && ws.W >= 600 && ws.H >= 400 {
+		w, h = ws.W, ws.H
+	}
+	mw, mh := ws.limit()
+	return min(w, mw), min(h, mh)
 }
 
 type Job struct {
@@ -435,7 +467,15 @@ func main() {
 				resp.Body.Close()
 				if resp.StatusCode == 200 {
 					if !*background {
-						showLauncher(dd, fmt.Sprintf("http://127.0.0.1:%d/#%s", ii.Port, ii.Token), readSettings(dd).OpenInBrowser, nil)
+						st := readStore(dd)
+						showLauncher(dd, fmt.Sprintf("http://127.0.0.1:%d/#%s", ii.Port, ii.Token), st.Settings.OpenInBrowser, st.Window, func() {
+							// tell the running launcher its window is gone, so it can quit soon
+							req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/window-closed", ii.Port), nil)
+							req.Header.Set("X-Launcher-Token", ii.Token)
+							if resp, err := c.Do(req); err == nil {
+								resp.Body.Close()
+							}
+						})
 					}
 					return
 				}
@@ -548,14 +588,9 @@ func main() {
 	go func() { log.Fatal(http.Serve(ln, mux)) }()
 	if !a.background {
 		a.mu.Lock()
-		inBrowser := a.store.Settings.OpenInBrowser
+		inBrowser, size := a.store.Settings.OpenInBrowser, a.store.Window
 		a.mu.Unlock()
-		showLauncher(dd, a.baseURL+"/#"+a.token, inBrowser, func() {
-			// Window closed: let the idle check quit soon if nothing else is going on.
-			a.mu.Lock()
-			a.lastPing = time.Now().Add(-35 * time.Second)
-			a.mu.Unlock()
-		})
+		showLauncher(dd, a.baseURL+"/#"+a.token, inBrowser, size, a.windowClosed)
 	}
 	select {}
 }
@@ -563,9 +598,9 @@ func main() {
 // showLauncher opens the launcher's UI: in its own window unless the player
 // chose a browser window in Settings (or the computer can't show one). With
 // its own window it returns when the window is closed, then calls closed.
-func showLauncher(dataDir, u string, inBrowser bool, closed func()) {
+func showLauncher(dataDir, u string, inBrowser bool, size *WindowSize, closed func()) {
 	// "?w=app" tells the page it's in the launcher's own window.
-	if !inBrowser && os.Getenv("CADIEUX_GAMES_NO_WINDOW") == "" && runNativeWindow(dataDir, strings.Replace(u, "/#", "/?w=app#", 1)) {
+	if !inBrowser && os.Getenv("CADIEUX_GAMES_NO_WINDOW") == "" && runNativeWindow(dataDir, strings.Replace(u, "/#", "/?w=app#", 1), size) {
 		log.Println("window closed")
 		if closed != nil {
 			closed()
@@ -575,11 +610,22 @@ func showLauncher(dataDir, u string, inBrowser bool, closed func()) {
 	openWindow(dataDir, u, false)
 }
 
-// readSettings reads the saved settings without loading the whole launcher.
-func readSettings(dataDir string) Settings {
+// readStore reads the saved library without loading the whole launcher.
+func readStore(dataDir string) Store {
 	var st Store
 	if b, err := os.ReadFile(filepath.Join(dataDir, "library.json")); err == nil {
 		_ = json.Unmarshal(b, &st)
 	}
-	return st.Settings
+	return st
+}
+
+// resizeWindow changes the size of the launcher's own window, when this
+// process shows one (set by runNativeWindow, used by the web server).
+var resizeWindow atomic.Pointer[func(w, h int)]
+
+// windowClosed lets the idle check quit soon if nothing else is going on.
+func (a *App) windowClosed() {
+	a.mu.Lock()
+	a.lastPing = time.Now().Add(-35 * time.Second)
+	a.mu.Unlock()
 }

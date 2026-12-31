@@ -4,4 +4,4 @@ package main
 
 const nativeWindowAvailable = false
 
-func runNativeWindow(dataDir, u string) bool { return false }
+func runNativeWindow(dataDir, u string, size *WindowSize) bool { return false }

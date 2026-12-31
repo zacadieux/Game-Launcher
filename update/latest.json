@@ -1,7 +1,7 @@
 {
- "version": "1.15.0",
- "notes": "Bug fixes: double-clicking Play no longer starts a game twice, updates and uninstalls no longer freeze the launcher while files are moved or deleted, a failed start no longer counts as a play, and saving one setting can't reset the others",
- "linux": { "file": "cadieux-games_1.15.0_amd64.deb", "sha256": "8bc68f5288d9bea6a0ac289518b205c6db6a0bb2f1ba53944146da5a2d097aa8" },
- "windows": { "file": "CadieuxGames-1.15.0-windows.zip", "sha256": "e1eb138da455de87bf983bae9ea79342edb3f65c71b5a9889c9a1de90d703eaa" },
- "windowsSetup": { "file": "CadieuxCreations-Setup-1.15.0.exe", "sha256": "2f1a4422a4ecc804cf51a0787b501c2bb2057af784ba29df10358c6df1025806" }
+ "version": "1.16.0",
+ "notes": "Centered the CC in the logo. The window now fits smaller screens and remembers its size, downloads check for free disk space first and say how much is needed, and the launcher quits promptly when its last window closes",
+ "linux": { "file": "cadieux-games_1.16.0_amd64.deb", "sha256": "c194d8345b6d4e25d61051d9905781fe1160bafb18956c0ed7b4d2554c6527e9" },
+ "windows": { "file": "CadieuxGames-1.16.0-windows.zip", "sha256": "303bbd90be7d1a60254443617504344d5621c9ae4abb136b6f49648486d56261" },
+ "windowsSetup": { "file": "CadieuxCreations-Setup-1.16.0.exe", "sha256": "1076b8c1454300ba041a5c7ed44ca8cc214b8cd28b321304bf16b58fbdf946d9" }
 }

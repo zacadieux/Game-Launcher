@@ -397,6 +397,30 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, map[string]string{"id": nid})
+	case "window":
+		// The page in the launcher's own window reports its size and screen:
+		// remember them for next time, and shrink a window that's too big.
+		var ws WindowSize
+		if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&ws) != nil || ws.W < 200 || ws.H < 200 {
+			ok()
+			return
+		}
+		mw, mh := ws.limit()
+		fit := ws.W > mw || ws.H > mh
+		if fit {
+			ws.W, ws.H = min(ws.W, mw), min(ws.H, mh)
+		}
+		a.mu.Lock()
+		a.store.Window = &ws
+		a.saveLocked()
+		a.mu.Unlock()
+		if f := resizeWindow.Load(); fit && f != nil {
+			(*f)(ws.W, ws.H)
+		}
+		ok()
+	case "window-closed": // a second launcher's window onto this one closed
+		a.windowClosed()
+		ok()
 	case "notify":
 		var body struct{ Text string }
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)

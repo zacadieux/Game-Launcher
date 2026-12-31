@@ -466,9 +466,10 @@ func (a *App) download(ctx context.Context, id, src, dst, sum string) error {
 		got, lastErr = a.downloadOnce(ctx, id, src, part)
 		if lastErr == nil {
 			streamSum = got
-		}
-		if lastErr == nil {
 			break
+		}
+		if errors.Is(lastErr, errNoSpace) {
+			return lastErr // trying again won't help
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -538,6 +539,9 @@ func (a *App) downloadOnce(ctx context.Context, id, src, part string) (string, e
 	total := int64(-1)
 	if resp.ContentLength >= 0 {
 		total = off + resp.ContentLength
+		if err := checkSpace(filepath.Dir(part), resp.ContentLength, total); err != nil {
+			return "", err
+		}
 	}
 	a.mu.Lock()
 	if j := a.jobs[id]; j != nil {
@@ -872,4 +876,31 @@ func (a *App) uninstall(id string) error {
 	a.removeShortcut(id, a.titleOf(id))
 	a.saveLocked()
 	return nil
+}
+
+var errNoSpace = errors.New("not enough free disk space")
+
+// checkSpace fails early when the disk can't hold the rest of the download
+// plus the unpacked game, rather than filling it up partway through.
+func checkSpace(dir string, remaining, total int64) error {
+	free, ok := freeSpace(dir)
+	if !ok {
+		return nil // can't tell: go ahead
+	}
+	need := remaining + total + 50<<20 // the download, its unpacked copy, and a little room
+	if free < need {
+		return fmt.Errorf("%w: this needs about %s and %s is free. Free up some space or remove a game you don't play, then try again",
+			errNoSpace, humanBytes(need), humanBytes(free))
+	}
+	return nil
+}
+
+func humanBytes(n int64) string {
+	switch {
+	case n >= 1<<30:
+		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+	case n >= 1<<20:
+		return fmt.Sprintf("%.0f MB", float64(n)/(1<<20))
+	}
+	return fmt.Sprintf("%d KB", n>>10)
 }

@@ -13,7 +13,7 @@ const nativeWindowAvailable = true
 
 // runNativeWindow shows the launcher in its own window (WebKitGTK) and
 // returns when the window is closed. It must run on the main thread.
-func runNativeWindow(dataDir, u string) bool {
+func runNativeWindow(dataDir, u string, size *WindowSize) bool {
 	// NVIDIA's driver can show a blank page with WebKit's DMA-BUF renderer.
 	// Only switch it off there: elsewhere it's the faster, GPU-accelerated path.
 	if os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") == "" && needsDMABUFWorkaround() {
@@ -25,8 +25,13 @@ func runNativeWindow(dataDir, u string) bool {
 	}
 	defer w.Destroy()
 	w.SetTitle(appName)
-	w.SetSize(1440, 900, webview.HintNone)
-	w.SetSize(1000, 640, webview.HintMin)
+	sw, sh := size.startSize()
+	mw, mh := size.limit()
+	w.SetSize(min(1000, mw), min(640, mh), webview.HintMin)
+	w.SetSize(sw, sh, webview.HintNone)
+	resize := func(cw, ch int) { w.Dispatch(func() { w.SetSize(cw, ch, webview.HintNone) }) }
+	resizeWindow.Store(&resize)
+	defer resizeWindow.Store(nil)
 	w.Navigate(u)
 	w.Run()
 	return true

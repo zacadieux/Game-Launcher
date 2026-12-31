@@ -13,7 +13,9 @@ PC=build/pkgconfig; mkdir -p $PC
 sed 's/-lwebkit2gtk-[0-9.]*/-lwebkit2gtk-4.1/' /usr/lib/x86_64-linux-gnu/pkgconfig/webkit2gtk-4.1.pc > $PC/webkit2gtk-4.0.pc
 PKG_CONFIG_PATH=$PWD/$PC CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o $R/usr/bin/cadieux-games .
 objdump -p $R/usr/bin/cadieux-games | grep -q 'libwebkit2gtk-4.1' || { echo "linux build has no window support"; exit 1; }
-for s in 256 128 64 48; do mkdir -p $R/usr/share/icons/hicolor/${s}x${s}/apps; cp build/icon$s.png $R/usr/share/icons/hicolor/${s}x${s}/apps/cadieux-games.png; done
+# app icons drawn from the same logo the window uses
+for s in 256 128 64 48; do mkdir -p $R/usr/share/icons/hicolor/${s}x${s}/apps; rsvg-convert -w $s -h $s ui/icon.svg -o $R/usr/share/icons/hicolor/${s}x${s}/apps/cadieux-games.png; done
+mkdir -p $R/usr/share/icons/hicolor/scalable/apps && cp ui/icon.svg $R/usr/share/icons/hicolor/scalable/apps/cadieux-games.svg
 cat > $R/usr/share/applications/cadieux-games.desktop <<EOF
 [Desktop Entry]
 Type=Application
