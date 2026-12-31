@@ -246,7 +246,7 @@
 <header class="top">
   <div class="brand">
     <svg viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1b2029"/><rect x="40" y="64" width="176" height="112" rx="14" fill="none" stroke="#60a5fa" stroke-width="12"/><circle cx="128" cy="120" r="30" fill="#ef4444"/><rect x="150" y="164" width="70" height="40" rx="10" fill="#f59e0b"/></svg>
-    ClipSkip <span id="ver">v2.4.0</span>
+    ClipSkip <span id="ver">v2.4.1</span>
   </div>
   <div class="modes" role="radiogroup" aria-label="What are you recording?">
     <button class="mode" data-mode="gameplay" role="radio" title="Gameplay: 60 fps, Instant Replay, microphone, highlights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.95 3.4l-1 6.3A2.5 2.5 0 0 0 4.2 17.6c.8 0 1.5-.4 2-1L8 14.5h8l1.8 2.1c.5.6 1.2 1 2 1a2.5 2.5 0 0 0 2.45-2.9l-1-6.3A4 4 0 0 0 17.3 5Z"/></svg>Gameplay</button>
@@ -460,7 +460,7 @@
 
     <div class="card">
       <h2>About</h2>
-      <p style="margin:0">ClipSkip <span id="verAbout">2.4.0</span></p>
+      <p style="margin:0">ClipSkip <span id="verAbout">2.4.1</span></p>
       <p class="hint">Ad markers and settings are saved on this computer.</p>
       <div class="row" style="margin-top:10px"><button class="btn small" id="btnShowGuide">Show the getting-started guide</button></div>
     </div>
@@ -658,7 +658,7 @@ window.WCRecorder = (() => {
       const nextV = this.v.length ? this.v[0].pts : null;
       if (final || nextV === null) { as = this.a; this.a = []; }
       else {
-        const cutA = nextV / this.video.timescale * this.audio.timescale, i = this.a.findIndex(x => x.pts >= cutA);
+        const cutA = this.audio ? nextV / this.video.timescale * this.audio.timescale : Infinity, i = this.a.findIndex(x => x.pts >= cutA);
         as = i < 0 ? this.a : this.a.slice(0, i); this.a = i < 0 ? [] : this.a.slice(i);
       }
       const setDur = (list, nextPts) => list.forEach((x, i) => {
@@ -1356,8 +1356,12 @@ window.WCRecorder = (() => {
              noGain: bytes > info.size * 0.9 };
   }
 
-  // Make the compressed copy. opts: {mode:'quality'|'size', quality, targetBytes, maxHeight, fps}
-  async function compress({ src, sink, opts, onProgress, signal }){
+  // Make the compressed copy. opts: {mode:'quality'|'size', quality, targetBytes, maxHeight, fps, start, end}
+  async function compress(args){
+    try { return await compressInner(args); }
+    catch (e) { if (args.sink && args.sink.discard) await args.sink.discard().catch(() => {}); throw e; }
+  }
+  async function compressInner({ src, sink, opts, onProgress, signal }){
     const rd = await openReader(src), m = await demux(rd), v = m.video, a = m.audio;
     const info = await probe(src), p = plan(info, opts);
     const dcfg = decoderConfig(v);

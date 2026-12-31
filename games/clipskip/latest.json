@@ -1,8 +1,8 @@
 {
- "build": 20400,
- "version": "2.4.0",
- "notes": "New: Trim. Open a recording and press Trim (or T), drag the start and end, and Save clip. Quick cuts are instant with no quality loss; Exact cut starts on the exact frame. Also: choose where recordings are saved (Settings), sort the Library (newest, oldest, largest, name) with total size shown, and tidier recording cards. Player keys: Space, arrows, comma/period for single frames, I/O to set start/end.",
- "web": { "file": "clipskip-2.4.0.html", "sha256": "572e9847863b03e9a9d7896854dc6cd522f6b5bc8dfc46194b637ca0e207602a" },
- "windows": { "file": "ClipSkip-2.4.0-windows.zip", "sha256": "3e7c809caf14158fa9b0d2362e946d09c097e4068512c8bc158cd0dc3cadb3f6", "exec": "ClipSkip/ClipSkip.exe" },
- "linuxSystem": { "file": "clipskip_2.4.0_amd64.deb", "sha256": "59a29a8550e5286356339b8b70fae50dc14bd368121e53c4481641efba56fda7", "exec": "/opt/clipskip/clipskip" }
+ "build": 20401,
+ "version": "2.4.1",
+ "notes": "Fix: recordings with no sound track (no sound device, or the device couldn't be opened) failed to save with \"Cannot read properties of null (reading 'timescale')\" and left an empty file. Bug since 2.3.0. Also: a failed export no longer leaves an empty file behind.",
+ "web": { "file": "clipskip-2.4.1.html", "sha256": "3a142965e722b187d743573f87e59781f083d6ea0dcd268c755c0f83875f71e3" },
+ "windows": { "file": "ClipSkip-2.4.1-windows.zip", "sha256": "aca8b6462e2c6487911ae39d875d490be756c72339667e11b2ae3ef95b3db8c3", "exec": "ClipSkip/ClipSkip.exe" },
+ "linuxSystem": { "file": "clipskip_2.4.1_amd64.deb", "sha256": "8734a82289118122d1d8aee2580c6aa6b7dfcef9606bb150cd79c7f5f655a4fa", "exec": "/opt/clipskip/clipskip" }
 }
