@@ -1,19 +1,19 @@
 {
- "build": 10009,
- "version": "1.0.9",
- "notes": "Behind-the-scenes cleanup and fixes. Shaders are now prepared for the right target while the menu loads, so the menu is quicker and the palm blaster, chest beam, shockwaves and building interiors no longer cause a hitch the first time they appear. Less work for the browser's memory cleanup every frame, and old unused code removed.",
+ "build": 10100,
+ "version": "1.1.0",
+ "notes": "New graphics: city-wide shadows (towers now shade streets and blocks out to the horizon), a new atmosphere with haze that thins with height and glows toward the sun, and light shafts between buildings at dusk. Bigger destruction: collapsed buildings leave lasting ruins, a dust shockwave blows out nearby windows and sets off car alarms, burning buildings can blow out a floor in a fireball, and explosions and blasts leave scorch marks.",
  "web": {
-  "file": "slinger-1.0.9.zip",
-  "sha256": "6b1839c193c87d16087467493dd0091e96be7db14b9a78d2310ec35a9f3548e1"
+  "file": "slinger-1.1.0.zip",
+  "sha256": "d5b4d2b8c5283b79053b45bcef88d41c09edb9c5156c6e3163019b2a90c080d2"
  },
  "windows": {
-  "file": "Slinger-1.0.9-windows.zip",
-  "sha256": "45ec787fcf7b5b57214845ebb87db6a97192bfa142fced2b06d6988410155132",
+  "file": "Slinger-1.1.0-windows.zip",
+  "sha256": "86bc2cd4ac42103e9665015ca211b6614113c99d52d63a54df3447c1db98a2f8",
   "exec": "Slinger/Slinger.exe"
  },
  "linuxSystem": {
-  "file": "slinger_1.0.9_amd64.deb",
-  "sha256": "ce29f35fc8b31aeee028bfb8f16c8e20aff0a11fec765a7450cde999fdb5764a",
+  "file": "slinger_1.1.0_amd64.deb",
+  "sha256": "799766783ffb14e97c86ccbd535ee390aa66c4dbc74986e56092b4583e815be2",
   "exec": "/usr/bin/slinger"
  }
 }
